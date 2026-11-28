@@ -41,7 +41,7 @@ export default function MonthPage() {
 
   const doExport = async () => {
     setBusy(true);
-    try { downloadBlob(await exportMonthXlsx(r, settings?.unitName ?? 'Bunkar', lang, { overtime: rules.overtimeEnabled, prices: canSeePrice, modules: Object.fromEntries(MODULES.map((m) => [m, on(m)])) }), `Bunkar_${(settings?.unitName ?? 'unit').replace(/\s+/g, '_')}_${month}.xlsx`); toast.show(t('month.exported'), 'success'); }
+    try { downloadBlob(await exportMonthXlsx(r, settings?.unitName ?? '1ERP', lang, { overtime: rules.overtimeEnabled, prices: canSeePrice, modules: Object.fromEntries(MODULES.map((m) => [m, on(m)])) }), `1ERP_${(settings?.unitName ?? 'unit').replace(/\s+/g, '_')}_${month}.xlsx`); toast.show(t('month.exported'), 'success'); }
     finally { setBusy(false); }
   };
   // SPEC-M17 naksha: each day is a knot cell; letters stay for reading and printing.

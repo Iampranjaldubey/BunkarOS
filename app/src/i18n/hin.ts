@@ -1,6 +1,6 @@
 // Base Hinglish — Hindi in Roman script with everyday English words.
 const hin = {
-  'app.name': 'Bunkar',
+  'app.name': '1ERP',
   'app.tagline': 'Haaziri · Pagaar · Stock · Order — offline bhi',
 
   'nav.home': 'Home', 'nav.attendance': 'Haaziri', 'nav.wages': 'Pagaar', 'nav.stock': 'Stock',

@@ -1,6 +1,6 @@
 // Base English. Mirrors every key in hi.ts.
 const en = {
-  'app.name': 'Bunkar',
+  'app.name': '1ERP',
   'app.tagline': 'Attendance · Wages · Stock · Orders — works offline',
 
   'nav.home': 'Home', 'nav.attendance': 'Attendance', 'nav.wages': 'Wages', 'nav.stock': 'Stock',

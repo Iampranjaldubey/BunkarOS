@@ -1,4 +1,4 @@
-# Bunkar MVP
+# 1ERP (formerly Bunkar)
 
 Hindi-first, phone-first, offline-capable PWA for small carpet units in Bhadohi: **attendance, wages, inventory, orders and a monthly report**, for the owner and the munshi (staff). Phase 2 pilot build for the Sitare University Startup Program (Group 34).
 

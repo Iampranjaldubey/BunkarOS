@@ -33,7 +33,7 @@ export function BrandMark({ size = 40, className }: { size?: number; className?:
   );
 }
 
-/** The wordmark: बुनकर in Eczar next to the mark. */
+/** The wordmark: a name in Eczar next to the mark. */
 export function Wordmark({ name, sub, className }: { name: string; sub?: string; className?: string }) {
   return (
     <span className={cn('flex min-w-0 items-center gap-3', className)}>

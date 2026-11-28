@@ -16,7 +16,7 @@ export async function exportMonthXlsx(r: MonthReport, unitName: string, lang: La
   const ExcelJS = (await import('exceljs')).default;
   const t = (k: string, v?: Record<string, string | number>) => translate(lang, k, v);
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Bunkar';
+  wb.creator = '1ERP';
   const head = (ws: Worksheet, cols: { header: string; key: string; width?: number }[]) => { ws.columns = cols; ws.getRow(1).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }]; };
 
   const s = wb.addWorksheet(t('month.sheet.summary'));

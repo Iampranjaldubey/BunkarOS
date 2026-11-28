@@ -19,7 +19,7 @@ export function AdminShell({ children, title }: { children: ReactNode; title?: s
     <div className="min-h-dvh bg-bg">
       <header className="sticky top-0 z-30 border-b border-line bg-surface">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2 lg:px-8">
-          <Link to="/admin" className="flex min-h-12 items-center gap-2 lg:min-h-11 font-display text-lg font-medium text-ink"><BrandMark size={28} />Bunkar platform</Link>
+          <Link to="/admin" className="flex min-h-12 items-center gap-2 lg:min-h-11 font-display text-lg font-medium text-ink"><BrandMark size={28} />1ERP platform</Link>
           {admin && (
             <nav aria-label="Console" className="flex items-center gap-1">
               {NAV.map((n) => (

@@ -36,7 +36,7 @@ test('dashboard tiles reflect records; monthly report shows sheets; Excel export
   await expect(page.getByTestId('stock-sheet')).toContainText('Dye');
   await expect(page.getByTestId('usage')).toContainText('Shubham');
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('export-xlsx').click()]);
-  expect(download.suggestedFilename()).toMatch(/^Bunkar_Ideal_Carpet_\d{4}-\d{2}\.xlsx$/);
+  expect(download.suggestedFilename()).toMatch(/^1ERP_Ideal_Carpet_\d{4}-\d{2}\.xlsx$/);
   const path = await download.path();
   expect(path).toBeTruthy();
 });

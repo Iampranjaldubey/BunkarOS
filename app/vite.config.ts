@@ -13,9 +13,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Bunkar',
-        short_name: 'Bunkar',
-        description: 'Attendance, wages, stock and orders for carpet units — works offline.',
+        name: '1ERP',
+        short_name: '1ERP',
+        description: 'Attendance, wages, stock and orders for small manufacturers. Works offline.',
         lang: 'hi',
         dir: 'ltr',
         theme_color: '#2f3f91',

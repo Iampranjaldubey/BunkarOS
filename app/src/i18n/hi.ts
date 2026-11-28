@@ -1,6 +1,6 @@
 // Base Hindi (Devanagari). Simple munshi vocabulary; English domain words kept where common.
 const hi = {
-  'app.name': 'बुनकर',
+  'app.name': '1ERP',
   'app.tagline': 'हाज़िरी · पगार · स्टॉक · ऑर्डर — ऑफलाइन भी',
 
   'nav.home': 'होम', 'nav.attendance': 'हाज़िरी', 'nav.wages': 'पगार', 'nav.stock': 'स्टॉक',

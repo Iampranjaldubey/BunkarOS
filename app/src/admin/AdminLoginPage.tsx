@@ -29,7 +29,7 @@ export function AdminLoginPage({ onDone }: { onDone: () => void }) {
   return (
     <div className="min-h-dvh bg-bg lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(26rem,32rem)]">
       <aside className="hidden border-r border-line bg-surface-2 p-12 lg:flex lg:flex-col lg:justify-between">
-        <span className="flex items-center gap-3 font-display text-xl font-medium text-ink"><BrandMark size={36} />Bunkar platform</span>
+        <span className="flex items-center gap-3 font-display text-xl font-medium text-ink"><BrandMark size={36} />1ERP platform</span>
         <div className="max-w-md">
           <h2 className="mb-5 font-display text-3xl font-medium leading-tight text-ink">Founders’ console</h2>
           <ul className="flex flex-col gap-4">

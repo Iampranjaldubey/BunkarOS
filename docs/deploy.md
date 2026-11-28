@@ -14,7 +14,7 @@ Render says free instances are not for production. Move to paid plans before cha
 1. **Neon:** create a project with Postgres 16 in `aws-ap-southeast-1`, and cap autoscaling at 0.25 CU.
 2. **Connection address:** in **Connect**, turn **Connection pooling** off, so the host has no `-pooler`. The app sets its role through connection options, which the pooler does not support. Replace everything after `?` with `sslmode=verify-full`.
 3. **Admin keys:** make one per founder, in the form `name:key,name:key`, with `openssl rand -hex 24` for each key.
-4. **Render:** New → Blueprint → this repo, branch `deploy/demo`. Enter `DATABASE_URL` and `ADMIN_KEYS` when asked. Render generates `BUNKAR_SECRET`; keep it, because changing it logs everyone out.
+4. **Render:** New → Blueprint → this repo, branch `main`. Every push to `main` redeploys the site. Enter `DATABASE_URL` and `ADMIN_KEYS` when asked. Render generates `BUNKAR_SECRET`; keep it, because changing it logs everyone out.
 5. **Check the deploy log** for `Row-level security mode: role`. Any other value means organisations are less strictly separated, so do not add customers until it is fixed.
 
 Founders sign in at `/admin`. Keep admin keys out of chat and out of the repo.

@@ -7,6 +7,8 @@ export default {
   'm17.ledger': "Today's accounts",
   'm17.delivered': '{done}/{total} delivered',
   'm17.drawn': 'No photo yet, drawn from the design',
+  'm17.platformTitle': 'Your whole business, in one place',
+  'm17.platformLine': 'Attendance, wages, stock and orders in one place. Works without internet.',
   'm17.loginTitle': 'From the loom to the register',
   'm17.loginLine': 'Attendance, wages, wool and orders in one place. Works without internet.',
   'm17.paidOf': '{paid}/{total} paid',

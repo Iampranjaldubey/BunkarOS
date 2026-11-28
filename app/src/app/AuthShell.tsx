@@ -1,17 +1,15 @@
 import type { ReactNode } from 'react';
 import { LanguageSwitch } from '../components/ui/LanguageSwitch';
 import { BrandMark } from '../components/carpet/Carpet';
-import { ProductArt, Signature } from '../industries/ui';
-import { usePack } from '../industries/usePack';
+import { BrandBand, PlatformArt } from '../components/brand/PlatformArt';
 import { useT } from '../i18n';
 
 /**
- * Setup + login. SPEC-M17: phone = the brand, then the card; desktop = a split, a drawn rug weaving in on the left
- * (the one rich moment) and the card on the right. No gradient wash; the guard border tops the card.
+ * Setup + login, the 1ERP front door: the same for every industry (no rug, no bag) until someone is inside an
+ * organisation. Phone = the brand, then the card; desktop = a split, the module picture on the left, the card on the right.
  */
 export function AuthShell({ title, subtitle, children }: { title?: string; subtitle?: string; children: ReactNode }) {
   const { t } = useT();
-  const pack = usePack();
   return (
     <div className="relative min-h-dvh bg-bg lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(28rem,36rem)]">
       <aside className="relative hidden overflow-hidden border-r border-line bg-surface-2 lg:flex lg:flex-col lg:justify-between lg:p-12" aria-hidden="true">
@@ -20,11 +18,11 @@ export function AuthShell({ title, subtitle, children }: { title?: string; subti
           <span className="font-display text-xl font-medium text-ink">{t('app.name')}</span>
         </div>
         <div className="mx-auto w-full max-w-xl">
-          <ProductArt design={pack.id === 'bags' ? 'Backpack' : 'Kashan medallion'} length={3} width={2} seed="login" weave floor={false} className="aspect-[4/3]" fabric="#2f3f91" />
+          <PlatformArt className="rise-in" />
         </div>
         <div className="max-w-md">
-          <p className="font-display text-3xl font-medium leading-tight text-ink">{t('m17.loginTitle')}</p>
-          <p className="mt-2 text-base text-ink-2">{t('m17.loginLine')}</p>
+          <p className="font-display text-3xl font-medium leading-tight text-ink">{t('m17.platformTitle')}</p>
+          <p className="mt-2 text-base text-ink-2">{t('m17.platformLine')}</p>
         </div>
       </aside>
 
@@ -43,11 +41,11 @@ export function AuthShell({ title, subtitle, children }: { title?: string; subti
   );
 }
 
-/** The auth card: the guard border along its top edge (the signature, SPEC-M17). */
+/** The auth card: a plain brand band along its top edge. */
 export function AuthCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={`overflow-hidden rounded-3xl border border-line bg-surface ${className ?? ''}`}>
-      <Signature className="h-2.5" />
+      <BrandBand />
       <div className="p-5 md:p-6">{children}</div>
     </div>
   );

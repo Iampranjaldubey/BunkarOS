@@ -54,6 +54,7 @@ test('founder creates a bags organisation in 3 steps; owner joins by link; bag w
   await expect(page.getByRole('radio', { name: 'सेमी' })).toHaveAttribute('aria-checked', 'true');
   await page.getByLabel(/^कितने बैग/).fill('5');
   await page.getByRole('button', { name: 'सेव करें', exact: true }).click();
+  await expect(page).toHaveURL(/\/catalogue\/(?!new)[^/]+$/); // saved: the bag's own page, as in spec 13 (#7)
   await page.goto('/catalogue');
   await expect(page.getByRole('heading', { name: 'बैग कैटलॉग' })).toBeVisible();
   await expect(page.getByTestId('carpet-card').first().getByTestId('bag-art')).toBeVisible();

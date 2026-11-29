@@ -35,9 +35,10 @@ test('founder creates a bags organisation in 3 steps; owner joins by link; bag w
 
   // The owner opens the link on their phone.
   await openInvite(page, link.split('/join/')[1], '4321');
-  await expect(page.getByTestId('stitch-line').first()).toBeVisible(); // bags signature on the login card
+  // Setup and login look the same for every industry since 5a33117 (#2); the bag signature shows inside the organisation.
   await loginAs(page, 'Imran', '4321');
   await synced(page);
+  if (isDesktop(page)) await expect(page.getByTestId('side-nav').getByTestId('stitch-line')).toBeVisible(); // the side menu exists from 1024 px
   await expectMenu(page, 'बैग कैटलॉग', true);
   await page.goto('/workers/new');
   const jobSelect = page.getByLabel('काम', { exact: true });

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { FOUNDER, createOrg, openInvite, loginAs, localRecords, synced, isDesktop, attRow, markRadio } from './fixtures';
+import { FOUNDER, createOrg, openInvite, loginAs, localRecords, synced, settled, isDesktop, attRow, markRadio } from './fixtures';
 
 const setOrg = async (page: Page, adminToken: string, unitId: string, body: Record<string, unknown>) => {
   const r = await page.request.post(`/api/admin/units/${unitId}/org`, { headers: { Authorization: `Bearer ${adminToken}` }, data: body });
@@ -100,7 +100,7 @@ test('paused: banner, entry controls off, data still visible; active again resto
   await page.getByLabel(/^नाम/).fill('Rafiq'); await page.getByLabel(/महीने की तनख्वाह/).fill('9000');
   await page.getByLabel(/कब से काम पर/).fill('2026-01-01'); // joined long before today, whatever the clock says
   await page.getByRole('button', { name: 'सेव करें', exact: true }).click(); await expect(page).toHaveURL(/\/workers$/);
-  await synced(page);
+  expect(await settled(page)).toEqual([]); // Rafiq is on the server before the pause, else the server refuses him (#8)
   await setOrg(page, org.adminToken, org.unitId, { status: 'paused', reason: 'trial ended' });
   await expect(async () => { await page.reload(); await synced(page); await expect(page.getByTestId('paused-banner')).toBeVisible({ timeout: 1_000 }); }).toPass({ timeout: 30_000 });
   await page.goto('/attendance');

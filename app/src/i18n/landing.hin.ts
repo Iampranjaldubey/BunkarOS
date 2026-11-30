@@ -10,7 +10,7 @@ export default {
   'land.nav.start': 'Shuru kaise karein',
   'land.nav.faq': 'Sawaal-jawaab',
   'land.nav.login': 'Log in',
-  'land.cta.demo': 'Demo maangein',
+  'land.cta.demo': 'Sampark karein',
 
   'land.hero.title': 'Apni unit ek register se chalaiye, paanch copy se nahin',
   'land.hero.lead': 'Har us chhoti manufacturing unit ke liye jahan kaarigar, kachcha maal aur buyer ke order hain. 1ERP mein haaziri, pagaar, advance, stock aur order ek saath rehte hain. Phone par chalta hai, bina internet ke bhi chalta hai, aur Hindi, Hinglish aur English mein hai.',

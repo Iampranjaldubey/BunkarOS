@@ -11,7 +11,7 @@ export default {
   'land.nav.start': 'How to start',
   'land.nav.faq': 'FAQ',
   'land.nav.login': 'Log in',
-  'land.cta.demo': 'Request a demo',
+  'land.cta.demo': 'Contact us',
 
   'land.hero.title': 'Run your unit from one register, not five notebooks',
   'land.hero.lead': 'For any small manufacturing unit with workers, raw material and buyer orders, 1ERP keeps attendance, wages, advances, stock and orders together. It works on a phone, works without internet, and speaks Hindi, Hinglish and English.',

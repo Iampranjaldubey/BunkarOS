@@ -27,7 +27,7 @@ test.describe('landing page', () => {
     await page.goto('/');
     await page.getByRole('radio', { name: 'हिंदी' }).click();
     await expect(page.locator('h1')).toContainText('पाँच कॉपियों');
-    await expect(page.getByTestId('demo-link').first()).toHaveText('डेमो माँगें');
+    await expect(page.getByTestId('demo-link').first()).toHaveText('संपर्क करें');
     expect(decodeURIComponent((await page.getByTestId('demo-link').first().getAttribute('href'))!.split('text=')[1])).toContain('डेमो');
     await page.getByRole('radio', { name: 'Hinglish' }).click();
     await expect(page.locator('h1')).toContainText('paanch copy');

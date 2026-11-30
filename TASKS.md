@@ -26,7 +26,7 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 11 | M08 | One-year tokens; UI polish (home, forms, lists, login/setup) | DONE | full e2e 12/12 · screenshots reviewed |
 | 12 | M09 | Platform admin: ADMIN_KEYS login, /api/admin/*, /admin pages | DONE | server admin.test 4/4 (20/20 total) · e2e 08-admin 1/1 (13/13 total) |
 
-## Round 3 (user goal 2026-11-01, branch `desktop-first`, not committed)
+## Round 3 (user goal 2026-11-01, branch `desktop-first`, on main: fcacb46, PR #1)
 | # | Spec | Deliverable | Status | Evidence |
 |---|---|---|---|---|
 | 13 | — | Full test run on the new main; fix date-dependent e2e (03, 07) | DONE | tsc 0 · vitest 17/17 · server 20/20 · e2e 13/13 |
@@ -46,7 +46,7 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 27 | M13 stage 2 | "See wages" toggle together with server-side wage redaction and forced resync | LATER | not before stage 1 is built; no toggle shown until then |
 | 28 | M16 | Server integrity (locked-month reversals, wage net/rounding/paid limits, stock below zero only with owner override, same-day undo by server date, photo ids per unit) + paid month from the saved snapshot | DONE | server 30/30 (integrity.test 4 new) · vitest 40/40 (paidview 6, photo 409) · e2e 27/27 ×3 · tsc 0 · lint 0 errors / 53 warnings · build OK · seed 34 accepted / 0 rejected; docs/run-summary.md |
 
-## Round 4 — Visual redesign (user MCQ 2026-11-05, SPEC-M17, D-007; built 2026-11-06, not committed)
+## Round 4 — Visual redesign (user MCQ 2026-11-05, SPEC-M17, D-007; built 2026-11-06, on main: 1fe1b9d)
 | # | Spec | Deliverable | Status | Evidence |
 |---|---|---|---|---|
 | 29 | M17 | Baseline + deps: React 19.3.1, @fontsource/eczar 5.3.0 (motion and @number-flow/react tried and removed; Tiro removed) | DONE | baseline before change: tsc 0 · lint 0 errors / 55 warnings · vitest 13 files / 75 |
@@ -60,7 +60,7 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 ## Blocked
 - (none) — `desktop-first` was pushed by the user and merged into `main` via PR #1 on 2026-11-02 (merge commit 9dd1d69).
 
-## Round 5 — Platform base (SPEC-M18, P-001; approved 2026-11-06; built 2026-11-06, not committed)
+## Round 5 — Platform base (SPEC-M18, P-001; approved 2026-11-06; built 2026-11-06, on main: bcf6fb8)
 | # | Spec | Deliverable | Status | Evidence |
 |---|---|---|---|---|
 | 36 | M18 | Server: units columns, invites, platform_events, row-level security, industries + module map | DONE | server 46/46 (platform.test AC1: unfiltered query sees only its unit; forged insert refused by the database) |
@@ -78,7 +78,8 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 44 | M19 | Sections, demo screens with "Demo data" badges, photos with credits; owner picked hero B, modules A, month A, roles B, CTA A from local versions | DONE | e2e 24 (11 tests): layout at 320 to 1920 px, light and dark, three languages; photos load and are credited |
 | 45 | M19 | Independent review findings fixed: app language after leaving, bags badge, focus ring on indigo, Hinglish wording, slip figures, softer research claim, Home and End keys | DONE | e2e 24 11/11; review report 2026-11-30 |
 | 46 | M19 | Hindi and Hinglish proofreading by a person | TODO | strings in app/src/i18n/landing.hi.ts and landing.hin.ts |
-| 47 | M19 | Pull request into main | IN PROGRESS | owner yes to open 2026-11-30; merge needs green CI and the owner's yes (deploys the demo) |
+| 47 | M19 | Pull request into main | DONE | PR #10, CI green, merged 2026-11-30 as 33b979c (by Janu-Chaudhary); live demo serves the landing page |
+| 47a | — | Save waits until a picked photo is stored (#11, found by CI on PR #10) | DONE | PR #12, CI green, merged as af2edd6 |
 | 48 | M20? | Proposed: home page for every manufacturing unit, industry chooser before login, industry-themed login (reverses 5a33117) | PROPOSED | plan shown 2026-11-30; needs spec and approval |
 
 ## Round 7 — PR-only rule for main (owner 2026-11-30, AGENTS.md rules g and h)

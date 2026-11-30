@@ -65,7 +65,7 @@ Name: **CarpetOps** is the working name. Parts of the code use "Bunkar" (for exa
 | Owner | Sees and edits everything: settings, users, pay rates, locking months, export, undo any entry, override any wage line with a reason | Built (wage overrides built 2026-11-02, D-004) |
 | Operator (staff, munshi) | What the owner allows with toggles that apply to all operators of the unit. Stage 1: add entries (default on), edit past entries (off; otherwise own entries from the same day only), see prices (on; when off the server removes order and catalogue prices from what it sends), export (off). Operators see wages as today; a "see wages" toggle comes later, only together with server-side wage removal. Never: settings, users, pay rates, month lock, wage overrides | Built: stage 1 toggles 2026-11-02 (D-005); "see wages" later |
 | Worker | Own read-only page by WhatsApp link or by shop code, name and 4-digit worker code. No login | Built |
-| Founders' admin | Read-only view of all units, only when ADMIN_KEYS is set | Built |
+| Founders' admin | Create an organisation and invite its owner, switch modules, pause or resume; sees usage only, never an organisation's workers, wages, stock or entries. Only when ADMIN_KEYS is set | Built (SPEC-M18) |
 | Faculty or demo viewer | A read-only way to see the product | Gap. Use a demo unit with fake data for now |
 
 ## 6. Product principles
@@ -191,7 +191,7 @@ Called "stock" in the app and in the code (item, stock_in, stock_out, stock_adju
 - Opened from a WhatsApp link or from the shop code, worker name and 4-digit worker code. Shows this month's expected pay, pay history by year with slip lines, advances, and "ask the owner" on WhatsApp. The owner can send, copy, cancel or regenerate the link and code. **Built**.
 
 ### 8.9 Founders' admin
-- Read-only English view of every unit: owner, shop code, logins, workers, entries this month, last activity; unit page with users, workers, wage sheet, stock, orders, usage and last 50 entries. Only active when ADMIN_KEYS is set. **Built**. This is the source of usage evidence for design-partner confirmations.
+- English console for the founders (SPEC-M18, owner 2026-11-06): every organisation with its industry, status and this month's use; create an organisation and invite its owner; switch modules; pause or resume; a log of every founder action. A unit page shows usage only (counts, entries per user per day, last activity), never the organisation's workers, wages, stock or entries. Only active when ADMIN_KEYS is set. **Built**. This is the source of usage evidence for design-partner confirmations.
 
 ### 8.10 Finished carpet catalogue [Decided by owner 2026-11-01, docs/decisions.md D-006, SPEC-M15]
 - **Each carpet:**

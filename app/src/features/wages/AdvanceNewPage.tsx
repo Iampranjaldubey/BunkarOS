@@ -36,6 +36,7 @@ export default function AdvanceNewPage() {
   const [amount, setAmount] = useState(''); const [mode, setMode] = useState<PayMode>('cash');
   const [day, setDay] = useState(todayIST()); const [note, setNote] = useState(''); const [photoId, setPhotoId] = useState<string | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false); // #11: Save waits for the photo
   const paise = rupeesToPaise(Number(amount) || 0);
   const limit = settings?.photoRequiredAbovePaise ?? 200_000;
   const needPhoto = paise > limit;
@@ -93,9 +94,9 @@ export default function AdvanceNewPage() {
               <SegmentedControl<PayMode> label={t('adv.mode')} value={mode} onChange={setMode} options={[{ value: 'cash', label: t('common.cash') }, { value: 'upi', label: t('common.upi') }]} /></div>
             <DateField value={day} onChange={setDay} error={errors.day} />
             <Field label={t('common.note')}>{({ id }) => <Textarea id={id} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
-            <div className="lg:col-span-2"><PhotoCapture label={needPhoto ? `${t('common.photo')} — ${t('wages.photoHint')}` : t('common.photo')} required={needPhoto} value={photoId} onChange={setPhotoId} error={errors.photo} /></div>
+            <div className="lg:col-span-2"><PhotoCapture label={needPhoto ? `${t('common.photo')} — ${t('wages.photoHint')}` : t('common.photo')} required={needPhoto} value={photoId} onChange={setPhotoId} onBusyChange={setPhotoBusy} error={errors.photo} /></div>
           </FormGrid>
-          <FormActions><Button type="submit" size="xl" disabled={busy}>{t('action.save')}</Button></FormActions>
+          <FormActions><Button type="submit" size="xl" disabled={busy || photoBusy}>{t('action.save')}</Button></FormActions>
         </form>
       </Card>
     </FormWithContext>

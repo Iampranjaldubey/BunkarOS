@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
-import { setupAndLogin, istPrevMonth, attRow, markRadio, setOvertime, setPolicy, synced, type Mark } from './fixtures';
+import { setupAndLogin, istPrevMonth, attRow, markRadio, setOvertime, setPolicy, synced, type Mark, pickPhoto } from './fixtures';
 
 const inr = (rupees: number) => `₹${rupees.toLocaleString('en-IN')}`;
 async function markDay(page: Page, name: string, day: string, st: Mark) {
@@ -64,7 +64,7 @@ test('unit rules: defaults, and overtime hidden on all 8 screens while off', asy
   await expect(page.getByTestId('wage-counts')).not.toContainText('OT');
   await expect(page.getByTestId('wage-lines')).not.toContainText('ओवरटाइम');
   // Pay it, then 5. the printed slip has no overtime row.
-  await page.locator('input[type=file]').setInputFiles('e2e/photo.png');
+  await pickPhoto(page);
   await page.getByRole('button', { name: /भुगतान पक्का करें/ }).click();
   await expect(page.getByText(/को दिया/)).toBeVisible();
   await page.emulateMedia({ media: 'print' });

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupAndLogin, istToday, attRow, markRadio, setSalary } from './fixtures';
+import { setupAndLogin, istToday, attRow, markRadio, setSalary, pickPhoto } from './fixtures';
 
 /** SPEC-M07: owner sends a link → worker's phone opens it once and keeps it; shop-code fallback; cancel → closed. */
 test('worker page via link, via shop code, stays after reload, revoked after cancel', async ({ page, browser }) => {
@@ -68,7 +68,7 @@ test('worker page via link, via shop code, stays after reload, revoked after can
 
   // Owner pays this month → worker's pay tab shows the month, the slip lines and the year total (AC4).
   await page.goto('/wages'); await page.getByText('Rafiq').first().click();
-  await page.locator('input[type=file]').setInputFiles('e2e/photo.png');
+  await pickPhoto(page);
   await page.getByRole('button', { name: /भुगतान पक्का करें/ }).click();
   await expect(page.getByText(/को दिया/)).toBeVisible();
   const paidText = (await page.getByTestId('wage-paid').textContent())!.trim();

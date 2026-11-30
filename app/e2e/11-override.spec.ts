@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupAndLogin, istPrevMonth, attRow, markRadio, localRecords, synced, settled } from './fixtures';
+import { setupAndLogin, istPrevMonth, attRow, markRadio, localRecords, synced, settled, pickPhoto } from './fixtures';
 
 /** SPEC-M14 AC1, AC2, AC4–AC9 and D-003 (A4 slip, WhatsApp text) on the real screens. Inputs: docs/wage-examples.md Example C. */
 test('owner override (Example C), paid snapshot, A4 slip, WhatsApp link, and the four correction steps', async ({ page, browser }) => {
@@ -61,7 +61,7 @@ test('owner override (Example C), paid snapshot, A4 slip, WhatsApp link, and the
   await expect(page.getByTestId('wage-paid')).toHaveText('₹10,269');
 
   // Pay. The stored payment carries the override and Example C's amounts.
-  await page.locator('input[type=file]').setInputFiles('e2e/photo.png');
+  await pickPhoto(page);
   await page.getByRole('button', { name: /भुगतान पक्का करें/ }).click();
   await expect(page.getByText(/को दिया/)).toBeVisible();
   const [p1] = await payments();
@@ -138,7 +138,7 @@ test('owner override (Example C), paid snapshot, A4 slip, WhatsApp link, and the
   await sheet.getByLabel(/बदलने की वजह/).fill('आधा दिन पूरा माना');
   await sheet.getByTestId('override-save').click();
   await expect(page.getByTestId('wage-paid')).toHaveText('₹10,077'); // 12,000 − 923.08 − 0 − 1,000 → ₹10,076.92 → ₹10,077
-  await page.locator('input[type=file]').setInputFiles('e2e/photo.png');
+  await pickPhoto(page);
   await expect(page.getByRole('button', { name: /भुगतान पक्का करें/ })).toBeDisabled(); // AC8: correction reason required
   await page.getByTestId('correction-reason').fill('सही छुट्टी के साथ');
   await page.getByRole('button', { name: /भुगतान पक्का करें/ }).click();

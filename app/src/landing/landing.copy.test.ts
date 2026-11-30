@@ -74,8 +74,8 @@ describe('landing copy: all three languages', () => {
     expect(en['land.faq.q5.a']).toMatch(/GST/);
   });
 
-  it('states the bags partner and that prices are not published', () => {
-    expect(en['land.ind.bags.badge']).toMatch(/partner/i);
+  it('shows bags as built like carpet (owner 2026-11-30) and says prices are not published', () => {
+    for (const d of [en, hi, hin]) expect(d['land.ind.bags.badge']).toBe(d['land.ind.carpet.badge']);
     expect(en['land.faq.q7.a']).toMatch(/not published/i);
   });
 

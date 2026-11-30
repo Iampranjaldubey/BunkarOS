@@ -494,7 +494,7 @@ Status legend: Draft | Approved | Built.
 - **Owner answers (2026-11-30):** 1A the home page says "any manufacturing unit" and names no other trades; 2A the chooser only sets the look, and the unit's real industry wins once the device knows it; 3A theme = the industry's art, signature border and words, with 1ERP's indigo palette everywhere; 4 the teammate agrees to reverse 5a33117 (neutral login); 5B Hindi and Hinglish proofreading (#9) happens once at the end.
 - **1. Home page (copy and photos):**
   - Hero, lead, problem, modules, works, start, FAQ and meta copy speak to small manufacturing units in general (attendance, daily and piece-rate wages, advances, raw material, buyer orders). Bhadohi stays as where the research started, not as the audience.
-  - Industries section: carpet (built), bags (built, with a partner; owner 2026-11-30), and "Your trade" (next, with partners). No other trade is named.
+  - Industries section: carpet (built), bags (built; owner 2026-11-30), and "Your trade" (next, with partners). No other trade is named.
   - Photos: add openly licensed photos of other manufacturing work (for example garments, metal or wood workshops) so the page is not carpet-only, credited like the others. Carpet photos stay for the carpet card.
   - Copy rules test (`landing.copy.test.ts`) still applies; no new claims beyond built features.
 - **2. Industry chooser:**

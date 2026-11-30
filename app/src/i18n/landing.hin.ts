@@ -78,7 +78,7 @@ export default {
   'land.ind.carpet.badge': 'Taiyaar',
   'land.ind.carpet.d': 'Taiyaar carpet ka catalogue, photo, design aur size ke saath. Weaver aur finisher jaise kaam.',
   'land.ind.bags.t': 'Bags',
-  'land.ind.bags.badge': 'Taiyaar, partner ke saath',
+  'land.ind.bags.badge': 'Taiyaar',
   'land.ind.bags.d': 'Bag ke shabd, kaam, saamaan aur centimetre mein size.',
   'land.ind.more.t': 'Aapka dhandha',
   'land.ind.more.badge': 'Agla, partner ke saath',

@@ -20,7 +20,8 @@ const formatCode = (v: string) => { const c = v.toUpperCase().replace(/[^A-Z0-9]
  * SPEC-M18 §4: an owner opens the unit the founders created, from the invite link (/join/:token) or by typing its code.
  * Two steps on one card: find the invite, then set a PIN.
  */
-function InviteForm({ token }: { token?: string }) {
+/** `onIndustry` tells the shell the invite's industry, so setup shows that industry's look (SPEC-M20). */
+function InviteForm({ token, onIndustry }: { token?: string; onIndustry?: (industry: string) => void }) {
   const { t } = useT();
   const navigate = useNavigate();
   const { refreshUnit } = useSession();
@@ -36,13 +37,13 @@ function InviteForm({ token }: { token?: string }) {
   useEffect(() => {
     if (!token) return;
     let live = true;
-    void lookupInvite({ token }).then((r) => { if (!live) return; if (r.ok) setInfo(r.info); else setErr(r.error); });
+    void lookupInvite({ token }).then((r) => { if (!live) return; if (r.ok) { setInfo(r.info); onIndustry?.(r.info.industry); } else setErr(r.error); });
     return () => { live = false; };
   }, [token]);
 
   const find = async () => {
     setErr(''); setBusy(true);
-    try { const r = await lookupInvite(ref); if (r.ok) setInfo(r.info); else setErr(r.error); } finally { setBusy(false); }
+    try { const r = await lookupInvite(ref); if (r.ok) { setInfo(r.info); onIndustry?.(r.info.industry); } else setErr(r.error); } finally { setBusy(false); }
   };
   const open = async () => {
     const e: Record<string, string> = {};
@@ -105,6 +106,7 @@ export default function SetupPage() {
   const { refreshUnit } = useSession();
   const toast = useToast();
   const [mode, setMode] = useState<Mode>('invite');
+  const [inviteIndustry, setInviteIndustry] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [joinId, setJoinId] = useState('');
   const [joinKey, setJoinKey] = useState('');
@@ -125,15 +127,15 @@ export default function SetupPage() {
     } finally { setBusy(false); }
   };
 
-  if (token) return <AuthShell><AuthCard><InviteForm token={token} /></AuthCard></AuthShell>;
+  if (token) return <AuthShell industry={inviteIndustry}><AuthCard><InviteForm token={token} onIndustry={setInviteIndustry} /></AuthCard></AuthShell>;
 
   return (
-    <AuthShell>
+    <AuthShell industry={inviteIndustry}>
       <SegmentedControl<Mode> label={t('route.setup')} value={mode} onChange={setMode} className="self-center"
         options={[{ value: 'invite', label: t('join.haveInvite') }, { value: 'join', label: t('setup.join') }]} />
       <p className="-mt-3 text-center text-sm text-ink-2">{t('join.hint')}</p>
       <AuthCard>
-        {mode === 'invite' ? <InviteForm /> : (
+        {mode === 'invite' ? <InviteForm onIndustry={setInviteIndustry} /> : (
           <form onSubmit={(e) => { e.preventDefault(); void onJoin(); }}>
             <h2 className="mb-4 text-lg">{t('setup.join')}</h2>
             <Field label={t('setup.unitCode')} required error={errors.joinId}>

@@ -121,7 +121,7 @@ export default {
   'land.footer.line': '1ERP. Attendance, wages, stock and orders for small manufacturers.',
   'land.footer.top': 'Back to top',
 
-  'land.wa.message': 'Hello, I would like a demo of 1ERP for my unit.',
+  'land.wa.message': 'Hello, I would like to know more about 1ERP for my unit.',
 
   // Words inside the demo screens. Every demo screen carries the badge, and uses made-up names and figures.
   'land.mock.demo': 'Demo data',

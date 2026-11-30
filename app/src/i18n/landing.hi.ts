@@ -120,7 +120,7 @@ export default {
   'land.footer.line': '1ERP. छोटे कारख़ानों के लिए हाज़िरी, पगार, स्टॉक और ऑर्डर।',
   'land.footer.top': 'ऊपर जाएँ',
 
-  'land.wa.message': 'नमस्ते, मुझे अपनी यूनिट के लिए 1ERP का डेमो चाहिए।',
+  'land.wa.message': 'नमस्ते, मुझे अपनी यूनिट के लिए 1ERP के बारे में और जानना है।',
 
   'land.mock.demo': 'डेमो डेटा',
   'land.mock.attTitle': 'आज की हाज़िरी',

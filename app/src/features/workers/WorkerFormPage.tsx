@@ -42,6 +42,7 @@ export default function WorkerFormPage() {
   const [joinedOn, setJoinedOn] = useState(todayIST()); const [photoId, setPhotoId] = useState<string | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false); // #11: Save waits for the photo
 
   useEffect(() => {
     if (!existing) return;
@@ -111,11 +112,11 @@ export default function WorkerFormPage() {
             {rules.overtimeEnabled && <Field label={t('worker.otRate')} hint={payType !== 'piece' ? `${t('worker.otHint')} = ${formatINR(defaultOt)}` : undefined}>
               {({ id }) => <Input id={id} inputMode="decimal" value={otRate} disabled={ratesDisabled} placeholder={payType !== 'piece' ? String(defaultOt / 100) : '0'} onChange={(e) => setOtRate(e.target.value.replace(/[^\d.]/g, ''))} className="num" />}
             </Field>}
-            <div className="lg:col-span-2"><PhotoCapture label={t('worker.photo')} value={photoId} onChange={setPhotoId} /></div>
+            <div className="lg:col-span-2"><PhotoCapture label={t('worker.photo')} value={photoId} onChange={setPhotoId} onBusyChange={setPhotoBusy} /></div>
           </FormGrid>
           <FormActions>
-            <Button type="submit" size="lg" disabled={busy} className="md:flex-1">{t('action.save')}</Button>
-            {!existing && <Button type="button" variant="secondary" size="lg" disabled={busy} onClick={() => void save(true)} className="md:flex-1">{t('action.saveAdd')}</Button>}
+            <Button type="submit" size="lg" disabled={busy || photoBusy} className="md:flex-1">{t('action.save')}</Button>
+            {!existing && <Button type="button" variant="secondary" size="lg" disabled={busy || photoBusy} onClick={() => void save(true)} className="md:flex-1">{t('action.saveAdd')}</Button>}
           </FormActions>
         </form>
       </Card>

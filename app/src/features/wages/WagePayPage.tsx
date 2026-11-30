@@ -57,6 +57,7 @@ export default function WagePayPage() {
   const [mode, setMode] = useState<PayMode>('cash'); const [day, setDay] = useState(todayIST());
   const [photoId, setPhotoId] = useState<string | undefined>(); const [share, setShare] = useState(false);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const [photoBusy, setPhotoBusy] = useState(false); // #11: Save waits for the photo
   const [overrides, setOverrides] = useState<OverrideMap>({});
   const [edit, setEdit] = useState<WageLineKey | null>(null); const [editAmount, setEditAmount] = useState(''); const [editReason, setEditReason] = useState('');
   const [correction, setCorrection] = useState('');
@@ -236,9 +237,9 @@ export default function WagePayPage() {
           {({ id, describedBy }) => <Textarea id={id} rows={2} value={correction} aria-describedby={describedBy} onChange={(e) => setCorrection(e.target.value)} data-testid="correction-reason" />}
         </Field>
       )}
-      <PhotoCapture label={needPhoto ? `${t('common.photo')} — ${t('wages.photoHint')}` : t('common.photo')} required={needPhoto} value={photoId} onChange={setPhotoId} />
+      <PhotoCapture label={needPhoto ? `${t('common.photo')} — ${t('wages.photoHint')}` : t('common.photo')} required={needPhoto} value={photoId} onChange={setPhotoId} onBusyChange={setPhotoBusy} />
       {err && <p role="alert" className="mb-2 text-sm font-medium text-given">{err}</p>}
-      <Button block size="xl" disabled={busy || locked || negativeNet || !canPay || (hadReversed && !correction.trim())} onClick={() => void pay()}>{t('wages.confirm')} · {formatINR(live.paidPaise)}</Button>
+      <Button block size="xl" disabled={busy || photoBusy || locked || negativeNet || !canPay || (hadReversed && !correction.trim())} onClick={() => void pay()}>{t('wages.confirm')} · {formatINR(live.paidPaise)}</Button>
     </Card>
   );
 

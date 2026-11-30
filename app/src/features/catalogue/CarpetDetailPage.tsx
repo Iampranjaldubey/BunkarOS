@@ -46,6 +46,7 @@ export default function CarpetDetailPage() {
   const [move, setMove] = useState<Move | null>(null);
   const [orderId, setOrderId] = useState(''); const [qty, setQty] = useState('1'); const [day, setDay] = useState(today); const [note, setNote] = useState(''); const [photo, setPhoto] = useState<string | undefined>();
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false); // #11: Save waits for the photo
   const [undo, setUndo] = useState<{ rec: Rec; title: string } | null>(null); const [reason, setReason] = useState('');
   const [photoIdx, setPhotoIdx] = useState(0);
   if (!v) return <EmptyState title={t('common.empty')} />;
@@ -199,7 +200,7 @@ export default function CarpetDetailPage() {
         </div>
       } />
       <Sheet open={Boolean(move)} onClose={() => setMove(null)} title={move ? titles[move] : ''}
-        footer={<Button block disabled={busy} onClick={() => void submit()} data-testid="move-save">{move ? titles[move] : ''}</Button>}>
+        footer={<Button block disabled={busy || photoBusy} onClick={() => void submit()} data-testid="move-save">{move ? titles[move] : ''}</Button>}>
         {needsOrder && (
           <Field label={t('cat.order')} required>{({ id: fid }) => (
             <Select id={fid} value={orderId} onChange={(e) => { setOrderId(e.target.value); setErr(''); }} data-testid="move-order">
@@ -218,7 +219,7 @@ export default function CarpetDetailPage() {
             {({ id: fid, describedBy }) => <Textarea id={fid} rows={2} value={note} aria-describedby={describedBy} onChange={(e) => { setNote(e.target.value); setErr(''); }} data-testid="move-note" />}
           </Field>
         )}
-        {move === 'written_off' && <PhotoCapture value={photo} onChange={setPhoto} label={t('cat.optionalPhoto')} />}
+        {move === 'written_off' && <PhotoCapture value={photo} onChange={setPhoto} onBusyChange={setPhotoBusy} label={t('cat.optionalPhoto')} />}
       </Sheet>
       <Sheet open={Boolean(undo)} onClose={() => setUndo(null)} title={undo?.rec.type === 'carpet_reserve' ? t('cat.release') : t('cat.undo')}
         footer={<Button block variant="danger" disabled={!reason.trim()} onClick={() => void doUndo()} data-testid="undo-save">{undo?.rec.type === 'carpet_reserve' ? t('cat.release') : t('action.reverse')}</Button>}>

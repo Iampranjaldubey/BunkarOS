@@ -15,10 +15,11 @@ test.describe('landing page', () => {
     await expect(demo).toHaveAttribute('href', WA);
     await expect(demo).toHaveAttribute('target', '_blank');
     await expect(demo).toHaveAttribute('rel', /noopener/);
-    expect(decodeURIComponent((await demo.getAttribute('href'))!.split('text=')[1])).toBe('Hello, I would like a demo of 1ERP for my unit.');
-    // Log in goes to the app's login (which sends a device with no unit on to setup).
+    expect(decodeURIComponent((await demo.getAttribute('href'))!.split('text=')[1])).toBe('Hello, I would like to know more about 1ERP for my unit.');
+    // Log in asks which trade (SPEC-M20), then opens that trade's login (which sends a device with no unit on to setup).
     await page.getByTestId('login-link').click();
-    await expect(page).toHaveURL(/\/(login|setup)/);
+    await page.getByTestId('choose-carpet').click();
+    await expect(page).toHaveURL(/\/(login|setup)\?industry=carpet$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi'); // leaving the front page: the app is Hindi-first again
   });
 
@@ -26,8 +27,8 @@ test.describe('landing page', () => {
     await page.goto('/');
     await page.getByRole('radio', { name: 'हिंदी' }).click();
     await expect(page.locator('h1')).toContainText('पाँच कॉपियों');
-    await expect(page.getByTestId('demo-link').first()).toHaveText('डेमो माँगें');
-    expect(decodeURIComponent((await page.getByTestId('demo-link').first().getAttribute('href'))!.split('text=')[1])).toContain('डेमो');
+    await expect(page.getByTestId('demo-link').first()).toHaveText('संपर्क करें');
+    expect(decodeURIComponent((await page.getByTestId('demo-link').first().getAttribute('href'))!.split('text=')[1])).toContain('और जानना है');
     await page.getByRole('radio', { name: 'Hinglish' }).click();
     await expect(page.locator('h1')).toContainText('paanch copy');
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi-Latn');

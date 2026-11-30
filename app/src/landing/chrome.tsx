@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { BrandMark } from '../components/carpet/Carpet';
 import { LanguageSwitch } from '../components/ui/LanguageSwitch';
 import { buttonVariants } from '../components/ui/Button';
@@ -6,6 +5,7 @@ import { GuardBorder } from '../components/carpet/Carpet';
 import { cn } from '../lib/utils';
 import { useT } from '../i18n';
 import { Container, DemoLink } from './kit';
+import { LoginEntry } from './LoginEntry';
 import { LICENSE, PHOTOS } from './photos';
 
 const NAV = [
@@ -28,7 +28,7 @@ export function Header() {
         </nav>
         <div className="flex items-center gap-1 sm:gap-2">
           <LanguageSwitch />
-          <Link to="/login" className={cn(buttonVariants({ variant: 'ghost', size: 'md' }), 'px-3')} data-testid="login-link">{t('land.nav.login')}</Link>
+          <LoginEntry className={cn(buttonVariants({ variant: 'ghost', size: 'md' }), 'px-3')} testId="login-link">{t('land.nav.login')}</LoginEntry>
           <DemoLink className="hidden min-h-12 px-4 text-base md:inline-flex" />
         </div>
       </Container>
@@ -48,7 +48,7 @@ export function Footer() {
             <p className="max-w-xl text-base text-ink-2">{t('land.footer.line')}</p>
           </div>
           <nav aria-label={t('land.nav.label')} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Link to="/login" className="inline-flex min-h-12 items-center rounded-lg px-3 text-base text-ink-2 hover:text-ink">{t('land.nav.login')}</Link>
+            <LoginEntry className="inline-flex min-h-12 items-center rounded-lg px-3 text-base text-ink-2 hover:text-ink">{t('land.nav.login')}</LoginEntry>
             <a href="#top" className="inline-flex min-h-12 items-center rounded-lg px-3 text-base text-ink-2 hover:text-ink">{t('land.footer.top')}</a>
           </nav>
         </div>

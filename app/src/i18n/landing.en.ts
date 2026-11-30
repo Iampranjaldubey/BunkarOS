@@ -1,7 +1,7 @@
 // SPEC-M19: the public landing page. Every key starts with land. so it never collides with an app word.
 // Rules (checked by src/landing/landing.copy.test.ts): no em dash, no ampersand, no banned words, no invented numbers.
 export default {
-  'land.meta.title': '1ERP: attendance, wages, stock and orders for your unit',
+  'land.meta.title': '1ERP: attendance, wages, stock and orders for every manufacturing unit',
   'land.meta.description': '1ERP keeps attendance, wages, advances, raw material stock and buyer orders in one app for small manufacturers. Works on a phone, works without internet, in Hindi, Hinglish and English.',
   'land.skip': 'Skip to content',
 
@@ -11,23 +11,23 @@ export default {
   'land.nav.start': 'How to start',
   'land.nav.faq': 'FAQ',
   'land.nav.login': 'Log in',
-  'land.cta.demo': 'Request a demo',
+  'land.cta.demo': 'Contact us',
 
   'land.hero.title': 'Run your unit from one register, not five notebooks',
-  'land.hero.lead': '1ERP keeps attendance, wages, advances, raw material stock and buyer orders together. It works on a phone, works without internet, and speaks Hindi, Hinglish and English.',
+  'land.hero.lead': 'For any small manufacturing unit with workers, raw material and buyer orders, 1ERP keeps attendance, wages, advances, stock and orders together. It works on a phone, works without internet, and speaks Hindi, Hinglish and English.',
   'land.hero.see': 'See how a month works',
   'land.hero.note': 'Invite only for now. We set up each unit with you.',
 
   'land.problem.title': 'Paper and Excel fail in the same four places',
-  'land.problem.lead': 'We talked to carpet makers in Bhadohi about how they run a unit. The same four problems came up again and again.',
+  'land.problem.lead': 'We started with carpet units in Bhadohi and asked how they run their work. The same four problems came up again and again, and they are the same in any unit that pays workers by the day or by the piece.',
   'land.problem.p1.t': 'Wages end in arguments',
   'land.problem.p1.d': 'When the working behind a wage figure is not shown, the month end turns into a dispute.',
   'land.problem.p2.t': 'Advances get forgotten',
   'land.problem.p2.d': 'A peshgi given on one day is hard to recover correctly on payday.',
   'land.problem.p3.t': 'Stock is a guess',
-  'land.problem.p3.d': 'Nobody knows how much wool or yarn is left until a loom stops.',
+  'land.problem.p3.d': 'Nobody knows how much raw material is left until work stops for lack of it.',
   'land.problem.p4.t': 'Orders live in memory',
-  'land.problem.p4.d': 'Which carpet is due this week, and which one is already late, sits in a notebook or in someone\'s head.',
+  'land.problem.p4.d': 'Which order is due this week, and which one is already late, sits in a notebook or in someone\'s head.',
 
   'land.modules.title': 'One app for the whole unit',
   'land.modules.lead': 'Every module keeps its own history. Nothing is deleted. A mistake is corrected with a reason.',
@@ -38,7 +38,7 @@ export default {
   'land.modules.advances.t': 'Advances',
   'land.modules.advances.d': 'Record every advance, in cash or by UPI. It is recovered from the pay, never more than what remains.',
   'land.modules.stock.t': 'Raw material stock',
-  'land.modules.stock.d': 'Wool, yarn, dye and more, with stock in, stock out and a monthly ledger. Low stock is flagged.',
+  'land.modules.stock.d': 'Yarn, fabric, dye, metal or wood: whatever your unit buys, with stock in, stock out and a monthly ledger. Low stock is flagged.',
   'land.modules.orders.t': 'Buyer orders',
   'land.modules.orders.d': 'New, in production, finished, delivered. Partial deliveries, due dates, and late orders shown first.',
   'land.modules.catalogue.t': 'Finished goods catalogue',
@@ -74,12 +74,12 @@ export default {
   'land.works.worker.d': 'A WhatsApp link opens the worker\'s month, advances and pay on their own phone. Nothing to log in to.',
 
   'land.ind.title': 'Built for how each trade works',
-  'land.ind.lead': 'One platform, with a pack for each trade: its words, its jobs and its sizes.',
+  'land.ind.lead': 'One platform for every manufacturing unit, with a pack for each trade: its words, its jobs and its sizes.',
   'land.ind.carpet.t': 'Carpet',
   'land.ind.carpet.badge': 'Built',
   'land.ind.carpet.d': 'A catalogue of finished carpets with photos, design and size. Jobs such as weaver and finisher.',
   'land.ind.bags.t': 'Bags',
-  'land.ind.bags.badge': 'Pack built, looking for a partner',
+  'land.ind.bags.badge': 'Built',
   'land.ind.bags.d': 'Bag words, jobs, materials and sizes in centimetres.',
   'land.ind.more.t': 'Your trade',
   'land.ind.more.badge': 'Next, with partners',
@@ -121,7 +121,7 @@ export default {
   'land.footer.line': '1ERP. Attendance, wages, stock and orders for small manufacturers.',
   'land.footer.top': 'Back to top',
 
-  'land.wa.message': 'Hello, I would like a demo of 1ERP for my unit.',
+  'land.wa.message': 'Hello, I would like to know more about 1ERP for my unit.',
 
   // Words inside the demo screens. Every demo screen carries the badge, and uses made-up names and figures.
   'land.mock.demo': 'Demo data',
@@ -154,17 +154,23 @@ export default {
   'land.mock.unit': 'Ideal Carpet (Demo)',
 
   // Photos (SPEC-M19): alt text, and the honesty note under the credits.
-  'land.photo.loomCarpet': 'A carpet taking shape on the loom, wool knotted into the warp',
   'land.photo.weaversRow': 'Weavers working side by side at a long loom',
   'land.photo.paperLoom': 'A paper pattern and yarn cones beside a carpet loom',
   'land.photo.yarnBalls': 'Balls of dyed wool yarn in a basket',
-  'land.photo.redCarpet': 'Close view of a red hand knotted carpet',
   'land.photo.loomWide': 'A carpet loom in a workshop with a finished carpet rolled below it',
   'land.photo.banaras': 'A weaver at a handloom',
   'land.photo.bagWorkshop': 'A craftsman working in a workshop full of bags',
-  'land.photo.textileFloor': 'Rows of machines on a textile workshop floor',
   'land.photo.yarnBright': 'Bright skeins of dyed yarn',
   'land.photo.stitching': 'Hands stitching fabric at a work table',
+  'land.photo.brassWorkshop': 'Tools and half-made brass utensils in a metal workshop',
+  'land.photo.woodWorkshop': 'A woodworker\'s bench with tools on the wall',
+  'land.photo.potterWheel': 'A potter shaping clay on a hand-turned wheel',
   'land.photos.note': 'Photos are openly licensed and show the trades, not 1ERP customers.',
   'land.photos.credits': 'Photo credits',
+
+  // Industry chooser behind Log in (SPEC-M20).
+  'land.chooser.title': 'Log in to your unit',
+  'land.chooser.lead': 'Which trade is your unit in?',
+  'land.chooser.hint': 'Log in with your name and PIN',
+  'land.chooser.other': 'Another trade? Ask us on WhatsApp to set up your unit.',
 } as Record<string, string>;

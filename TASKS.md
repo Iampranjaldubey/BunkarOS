@@ -92,3 +92,13 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 53 | — | Merge PR #5 into main when green | DONE | owner yes 2026-11-30; merged as d92cda1; #2, #7, #8 closed; demo /api/health ok |
 | 54 | — | Protect main: PR required (0 approvals), app/server/e2e required and up to date, admins included, no force-push or deletion | DONE | owner yes 2026-11-30; GitHub API read-back |
 | 55 | — | Open #3 and #4 for any collaborator | OPEN | GitHub issues |
+
+## Round 8 — Every manufacturing unit, industry-themed login (SPEC-M20; approved 2026-11-30; branch `feature/industry-login`)
+| # | Spec | Deliverable | Status | Evidence |
+|---|---|---|---|---|
+| 56 | M20 | Industry resolution for setup and login (unit > invite > chooser > none), pure and tested | DONE | vitest auth-industry.test 6/6 |
+| 57 | M20 | Themed setup and login: industry art, signature band, words | DONE | browser check: /setup?industry=bags shows bag art and stitch line, carpet shows rug and knotted border, none shows the neutral look |
+| 58 | M20 | Industry chooser behind "Log in" on the landing page | DONE | browser check 390 and 1440: Log in opens the chooser, Bags opens /setup?industry=bags with the stitch line |
+| 59 | M20 | Home page copy and photos for every manufacturing unit | DONE | copy test 10/10; 3 new photos (brass, wood, pottery) credited, 3 unused carpet photos removed; 12 photos load at 1440 |
+| 60 | M20 | e2e: chooser, themed login, unit wins, bags invite stitch line, landing names no other trade | DONE | e2e 25-industry-login 6/6, 24-landing 11/11 |
+| 61 | M20 | Hindi and Hinglish proofreading, once at the end (#9) | TODO | |

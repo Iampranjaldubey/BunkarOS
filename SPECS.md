@@ -48,6 +48,7 @@ Status legend: Draft | Approved | Built.
 | SPEC-M17 | Visual redesign "Loom and register": new design system, carpet moments, purposeful motion, phone + desktop web | Built 2026-11-06, on main (1fe1b9d) |
 | SPEC-M18 | Platform base: organisations, industries, modules, invites, row-level security, founders' console | Built 2026-11-06, on main (bcf6fb8) |
 | SPEC-M19 | Public landing page at `/`, app home moved to `/home` | Built 2026-11-30, on main (PR #10) |
+| SPEC-M20 | Home page for every manufacturing unit; industry chooser and themed setup and login | Approved 2026-11-30, building on `feature/industry-login` |
 
 ---
 
@@ -486,6 +487,30 @@ Status legend: Draft | Approved | Built.
   - AC3 the existing e2e specs pass with `fixtures.ts` expecting `/home` after login.
   - AC4 typecheck 0, lint 0 errors, Vitest pass, build pass.
 - **Out:** sign-up (organisations stay founder-created, SPEC-M18), pricing, testimonials, a blog or guides, industry-themed login (proposed 2026-11-30, needs its own spec), a custom domain.
+
+### SPEC-M20 — Home page for every manufacturing unit; industry-themed setup and login
+- **Status:** approved by the owner 2026-11-30. Branch `feature/industry-login`.
+- **Why (owner 2026-11-30):** 1ERP is a multi-tenant platform for every manufacturing hub with these problems, not only carpet or bags; the home page must say so. Each industry gets its own look on the way in: the single "Log in" button becomes a choice of industry, and setup and login show that industry's theme.
+- **Owner answers (2026-11-30):** 1A the home page says "any manufacturing unit" and names no other trades; 2A the chooser only sets the look, and the unit's real industry wins once the device knows it; 3A theme = the industry's art, signature border and words, with 1ERP's indigo palette everywhere; 4 the teammate agrees to reverse 5a33117 (neutral login); 5B Hindi and Hinglish proofreading (#9) happens once at the end.
+- **1. Home page (copy and photos):**
+  - Hero, lead, problem, modules, works, start, FAQ and meta copy speak to small manufacturing units in general (attendance, daily and piece-rate wages, advances, raw material, buyer orders). Bhadohi stays as where the research started, not as the audience.
+  - Industries section: carpet (built), bags (built; owner 2026-11-30), and "Your trade" (next, with partners). No other trade is named.
+  - Photos: add openly licensed photos of other manufacturing work (for example garments, metal or wood workshops) so the page is not carpet-only, credited like the others. Carpet photos stay for the carpet card.
+  - Copy rules test (`landing.copy.test.ts`) still applies; no new claims beyond built features.
+- **2. Industry chooser:**
+  - "Log in" on the landing page (header, final call to action, footer) opens a small chooser listing the industries that have a pack (carpet, bags), each with its art.
+  - Choosing one opens `/login?industry=<id>`. Unknown ids are ignored.
+  - A device that has already joined a unit skips the chooser: "Log in" goes straight to `/login`, and the unit's industry is used.
+- **3. Themed setup and login (`AuthShell`, `AuthCard`):**
+  - Which industry to show, first match wins: (a) the industry of the unit this device belongs to (stored org, from the login bootstrap); (b) the industry of the invite being opened (`/join/<token>` or a typed code; the lookup already returns it); (c) `?industry=` from the chooser; (d) none: today's neutral 1ERP look.
+  - Themed: the desktop side picture is the industry's art (rug or bag) instead of the four-module picture; the card's top band is the industry's signature (knotted border or stitch line); the title line uses the industry's words.
+  - Colours, layout, PIN keypad and every login rule are unchanged.
+- **4. Out:** a colour palette per industry; new industry packs; any change to how a device joins a unit or how login is checked; custom domains.
+- **Acceptance:**
+  - AC1 Vitest: industry resolution order (a > b > c > d), unknown ids ignored.
+  - AC2 e2e: the chooser lists carpet and bags; choosing bags shows the stitch line and bag art on `/login`; a device joined to a carpet unit shows the carpet border even when opened with `?industry=bags`; a bags invite shows the stitch line on `/join` (restores the check removed in #2).
+  - AC3 e2e: the home page names no trade other than carpet and bags; existing landing checks (layout, tap targets, contrast, photos credited) pass with the new photos.
+  - AC4 typecheck 0, lint 0 errors, Vitest, build and the full e2e suite pass in CI.
 
 ## Scope — Out (all modules)
 Custom fields and WhatsApp cards (not yet, D15), GST/invoicing, payment gateway, subscription billing, multi-branch, AI/voice, push notifications, barcodes/QR, supplier ledger, per-carpet loom tracking, thekedar chain, tauli, exporter links, Tally export, IVR.

@@ -18,7 +18,7 @@ export function useWhatsAppHref(): string {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(t('land.wa.message'))}`;
 }
 
-/** "Request a demo": a link to WhatsApp, styled as the primary button. */
+/** "Contact us": a link to WhatsApp, styled as the primary button. */
 export function DemoLink({ className, variant = 'primary' }: { className?: string; variant?: 'primary' | 'secondary' }) {
   const { t } = useT();
   const href = useWhatsAppHref();

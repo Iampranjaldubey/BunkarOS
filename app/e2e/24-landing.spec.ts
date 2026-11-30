@@ -16,9 +16,10 @@ test.describe('landing page', () => {
     await expect(demo).toHaveAttribute('target', '_blank');
     await expect(demo).toHaveAttribute('rel', /noopener/);
     expect(decodeURIComponent((await demo.getAttribute('href'))!.split('text=')[1])).toBe('Hello, I would like a demo of 1ERP for my unit.');
-    // Log in goes to the app's login (which sends a device with no unit on to setup).
+    // Log in asks which trade (SPEC-M20), then opens that trade's login (which sends a device with no unit on to setup).
     await page.getByTestId('login-link').click();
-    await expect(page).toHaveURL(/\/(login|setup)/);
+    await page.getByTestId('choose-carpet').click();
+    await expect(page).toHaveURL(/\/(login|setup)\?industry=carpet$/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'hi'); // leaving the front page: the app is Hindi-first again
   });
 

@@ -152,17 +152,17 @@ export default {
   'land.mock.unit': 'Ideal Carpet (Demo)',
 
   // Photos (SPEC-M19): alt text, and the honesty note under the credits.
-  'land.photo.loomCarpet': 'Karghe par banta carpet, taane mein oon ki gaanthein',
   'land.photo.weaversRow': 'Lambe karghe par saath baithkar kaam karte bunkar',
   'land.photo.paperLoom': 'Carpet ke karghe ke paas kaagaz ka naksha aur dhaage ki reelein',
   'land.photo.yarnBalls': 'Tokri mein range hue oon ke gole',
-  'land.photo.redCarpet': 'Haath se bune laal carpet ki close-up photo',
   'land.photo.loomWide': 'Kaarkhaane mein carpet ka kargha, neeche lipta taiyaar carpet',
   'land.photo.banaras': 'Hathkarghe par kaam karta bunkar',
   'land.photo.bagWorkshop': 'Bags se bhare kaarkhaane mein kaam karta kaarigar',
-  'land.photo.textileFloor': 'Kapda kaarkhaane mein machines ki kataarein',
   'land.photo.yarnBright': 'Range hue dhaage ki chatkeeli lachchhiyan',
   'land.photo.stitching': 'Kaam ki mez par kapda silte haath',
+  'land.photo.brassWorkshop': 'Dhaatu ke kaarkhaane mein auzaar aur aadhe bane peetal ke bartan',
+  'land.photo.woodWorkshop': 'Deewar par auzaaron ke saath badhai ki mez',
+  'land.photo.potterWheel': 'Haath se ghoomne waale chaak par mitti ko aakaar deta kumhaar',
   'land.photos.note': 'Tasveerein khule license waali hain aur dhandhe ko dikhati hain, 1ERP ke customers ko nahin.',
   'land.photos.credits': 'Photo credits',
 

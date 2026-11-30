@@ -154,17 +154,17 @@ export default {
   'land.mock.unit': 'Ideal Carpet (Demo)',
 
   // Photos (SPEC-M19): alt text, and the honesty note under the credits.
-  'land.photo.loomCarpet': 'A carpet taking shape on the loom, wool knotted into the warp',
   'land.photo.weaversRow': 'Weavers working side by side at a long loom',
   'land.photo.paperLoom': 'A paper pattern and yarn cones beside a carpet loom',
   'land.photo.yarnBalls': 'Balls of dyed wool yarn in a basket',
-  'land.photo.redCarpet': 'Close view of a red hand knotted carpet',
   'land.photo.loomWide': 'A carpet loom in a workshop with a finished carpet rolled below it',
   'land.photo.banaras': 'A weaver at a handloom',
   'land.photo.bagWorkshop': 'A craftsman working in a workshop full of bags',
-  'land.photo.textileFloor': 'Rows of machines on a textile workshop floor',
   'land.photo.yarnBright': 'Bright skeins of dyed yarn',
   'land.photo.stitching': 'Hands stitching fabric at a work table',
+  'land.photo.brassWorkshop': 'Tools and half-made brass utensils in a metal workshop',
+  'land.photo.woodWorkshop': 'A woodworker\'s bench with tools on the wall',
+  'land.photo.potterWheel': 'A potter shaping clay on a hand-turned wheel',
   'land.photos.note': 'Photos are openly licensed and show the trades, not 1ERP customers.',
   'land.photos.credits': 'Photo credits',
 

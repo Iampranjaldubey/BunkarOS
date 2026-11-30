@@ -99,6 +99,6 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 56 | M20 | Industry resolution for setup and login (unit > invite > chooser > none), pure and tested | DONE | vitest auth-industry.test 6/6 |
 | 57 | M20 | Themed setup and login: industry art, signature band, words | DONE | browser check: /setup?industry=bags shows bag art and stitch line, carpet shows rug and knotted border, none shows the neutral look |
 | 58 | M20 | Industry chooser behind "Log in" on the landing page | DONE | browser check 390 and 1440: Log in opens the chooser, Bags opens /setup?industry=bags with the stitch line |
-| 59 | M20 | Home page copy and photos for every manufacturing unit | TODO | |
+| 59 | M20 | Home page copy and photos for every manufacturing unit | DONE | copy test 10/10; 3 new photos (brass, wood, pottery) credited, 3 unused carpet photos removed; 12 photos load at 1440 |
 | 60 | M20 | e2e: chooser, themed login, unit wins, bags invite stitch line, landing names no other trade | TODO | |
 | 61 | M20 | Hindi and Hinglish proofreading, once at the end (#9) | TODO | |

@@ -152,17 +152,17 @@ export default {
   'land.mock.unit': 'Ideal Carpet (Demo)',
 
   // Photos (SPEC-M19): alt text, and the honesty note under the credits.
-  'land.photo.loomCarpet': 'करघे पर बनता कालीन, ताने में ऊन की गाँठें',
   'land.photo.weaversRow': 'लंबे करघे पर साथ बैठकर काम करते बुनकर',
   'land.photo.paperLoom': 'कालीन के करघे के पास काग़ज़ का नक़्शा और धागे की रीलें',
   'land.photo.yarnBalls': 'टोकरी में रंगे हुए ऊन के गोले',
-  'land.photo.redCarpet': 'हाथ से बुने लाल कालीन का पास से दृश्य',
   'land.photo.loomWide': 'कारख़ाने में कालीन का करघा, नीचे लिपटा तैयार कालीन',
   'land.photo.banaras': 'हथकरघे पर काम करता बुनकर',
   'land.photo.bagWorkshop': 'बैगों से भरे कारख़ाने में काम करता कारीगर',
-  'land.photo.textileFloor': 'कपड़ा कारख़ाने में मशीनों की कतारें',
   'land.photo.yarnBright': 'रंगे हुए धागे की चटकीली लच्छियाँ',
   'land.photo.stitching': 'काम की मेज़ पर कपड़ा सिलते हाथ',
+  'land.photo.brassWorkshop': 'धातु के कारख़ाने में औज़ार और आधे बने पीतल के बर्तन',
+  'land.photo.woodWorkshop': 'दीवार पर औज़ारों के साथ बढ़ई की मेज़',
+  'land.photo.potterWheel': 'हाथ से घूमने वाले चाक पर मिट्टी को आकार देता कुम्हार',
   'land.photos.note': 'तस्वीरें खुले लाइसेंस वाली हैं और धंधे को दिखाती हैं, 1ERP के ग्राहकों को नहीं।',
   'land.photos.credits': 'तस्वीरों का श्रेय',
 

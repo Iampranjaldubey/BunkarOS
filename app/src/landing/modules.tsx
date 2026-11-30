@@ -9,8 +9,8 @@ const MODULES: { id: string; icon: LucideIcon; photo: PhotoId }[] = [
   { id: 'wages', icon: Wallet, photo: 'banaras' },
   { id: 'advances', icon: HandCoins, photo: 'stitching' },
   { id: 'stock', icon: Boxes, photo: 'yarnBalls' },
-  { id: 'orders', icon: ClipboardList, photo: 'redCarpet' },
-  { id: 'catalogue', icon: Images, photo: 'loomCarpet' },
+  { id: 'orders', icon: ClipboardList, photo: 'brassWorkshop' },
+  { id: 'catalogue', icon: Images, photo: 'potterWheel' },
 ];
 
 /** Six cards, each with a photo of the shop floor and the module's icon resting on the photo's edge. */

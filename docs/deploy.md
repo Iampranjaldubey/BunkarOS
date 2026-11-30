@@ -23,8 +23,8 @@ Founders sign in at `/admin`. Keep admin keys out of chat and out of the repo.
 
 ```bash
 cd server
-SEED_ADMIN="name:key" BASE=https://<service>.onrender.com node seed-demo.mjs                 # carpet
-SEED_ADMIN="name:key" BASE=https://<service>.onrender.com node seed-demo.mjs --industry bags # bags
+SEED_ADMIN="name:key" BASE=https://1erp.solutions node seed-demo.mjs                 # carpet
+SEED_ADMIN="name:key" BASE=https://1erp.solutions node seed-demo.mjs --industry bags # bags
 ```
 
 Each run prints the unit code, key and PIN (1234). Keep these private. Organisations cannot be deleted in the console, so run this once.
@@ -55,4 +55,10 @@ Restore into an empty database or a new Neon branch, never over live data withou
 - **Storage:** photos live in the database, at up to about 300 KB each.
 - **Render:** a restart can happen at any time. If a monthly limit is reached, the service stops until the next month.
 
-Tell trial customers this is a trial. Moving away from the `onrender.com` address later means phones must sync first and then rejoin, because offline data is stored per address.
+Tell trial customers this is a trial.
+
+## Domain
+
+The site is at **https://1erp.solutions** (added in Render → the service → Settings → Custom Domains, 2026-12-01). Render issues and renews the HTTPS certificate; `http://` and `www.` redirect to the bare domain. The Render address `https://bunkar-demo.onrender.com` still serves the same app and database.
+
+**Moving a phone from the old address.** Each phone keeps its offline entries per web address, so `1erp.solutions` starts empty on a phone that used `bunkar-demo.onrender.com`. On that phone: open the old address once while online and wait for "सिंक हो गया", so nothing is left unsent; then open https://1erp.solutions and join again with the unit code and key from Settings (or a new invite). The data on the server is shared, so nothing is lost. Keep the old address working until every phone has moved.

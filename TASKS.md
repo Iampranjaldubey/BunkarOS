@@ -93,7 +93,7 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 54 | — | Protect main: PR required (0 approvals), app/server/e2e required and up to date, admins included, no force-push or deletion | DONE | owner yes 2026-11-30; GitHub API read-back |
 | 55 | — | Open #3 and #4 for any collaborator | OPEN | GitHub issues |
 
-## Round 8 — Every manufacturing unit, industry-themed login (SPEC-M20; approved 2026-11-30; branch `feature/industry-login`)
+## Round 8 — Every manufacturing unit, industry-themed login (SPEC-M20; approved 2026-11-30; on main: PR #15, b96998b)
 | # | Spec | Deliverable | Status | Evidence |
 |---|---|---|---|---|
 | 56 | M20 | Industry resolution for setup and login (unit > invite > chooser > none), pure and tested | DONE | vitest auth-industry.test 6/6 |

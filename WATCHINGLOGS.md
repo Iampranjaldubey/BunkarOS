@@ -240,3 +240,126 @@
 - What: fixed a focus race in the desktop attendance screen (a late focus move after a slow save pulled focus back to the marked row, so the next key marked the wrong worker); added `e2e/23-desktop-focus-race.spec.ts`; settings switches grew to 44 / 48 px (the audit now checks switches); independent reviewer sub-agent scored `docs/m18-scorecard.md`.
 - Evidence: e2e 54/54 in one full run on the final code; spec 22 5/5 and the race test fails without the fix, 3/3 with it; tsc 0 · lint 0 errors / 55 · vitest 81/81 · server 46/46 · build OK. Reviewer: 10/10 on all ten metrics, no unslop findings; two wording clarifications recorded in the scorecard.
 - Next: owner review; commit and push only on the owner's yes.
+
+## 2026-11-06 15:30 IST — Pushed branch `platform-m18` (owner's yes; no pull request)
+- What: two commits on a new branch from `main` 9dd1d69: 1fe1b9d UI redesign (SPEC-M17) with 127 files, then bcf6fb8 platform base (SPEC-M18) with 140 files, including the M17 changes to files both specs touched. Pushed to origin; `main` unchanged.
+- Evidence: `git ls-remote --heads origin` shows main 9dd1d69 and platform-m18 bcf6fb8; no uncommitted files after the second commit; the dev admin key is in no tracked file.
+- Next: owner reviews the branch and decides when to merge into main.
+
+## 2026-11-06 22:35 IST — Local servers stopped
+- What: stopped the API (:8791), the dev app (:5175) and the Postgres container `bunkar-mvp-db` (`docker compose stop`, volume `startup_bunkar-mvp-pg` kept).
+- Why: owner asked to stop the servers.
+- Evidence: no process listening on 8791, 5174, 5175 or 5432; container "Exited (0)"; volume still listed.
+- Next: to resume, `docker compose up -d db`, then `cd server && ADMIN_KEYS="$(cat /tmp/bunkar-dev-admin.txt)" npm start` and `cd app && npx vite --port 5175`.
+
+## 2026-11-27 23:50 IST — `main` fast-forwarded to `deploy/demo` (owner's yes)
+- What: pushed `origin/deploy/demo` (77242d4) to `main` as a fast-forward (9dd1d69..77242d4); local `main` updated. No merge commit, no code changed, no database touched.
+- Why: owner wanted `main` to match the deployed branch.
+- Evidence: `git ls-remote --heads origin` shows main and deploy/demo both at 77242d4; platform-m18 at bcf6fb8 (now contained in main).
+- Next: confirm in the Render dashboard that the service still deploys from `deploy/demo`; optionally delete `platform-m18`.
+
+## 2026-11-28 01:10 IST — Platform name: shortlist and checks for "Barabar"
+- What: suggested names for the multi-industry platform (Barabar, Paai-Paai, Muhar, Saancha; Bunkar does not fit bags). Owner picked Barabar; checked apps, domains and public trademark mentions.
+- Evidence: RDAP lookups: taken barabar.com (2003), barabar.in (2015), barabar.co.in (2026-01), barabar.app (2026-06), barabarapp.com (2020), getbarabar.com (2026-10); free usebarabar.com, barabarhq.com, barabarapp.in, getbarabar.in, barabarapp.app. Apps using the name: a bill-splitting app on Play, a budgeting app (getbarabar.com), a status video maker. "Hisaab Barabar" is a 2024 Hindi film. The IP India trademark register was not searched; its search form needs a captcha.
+- Next: owner searches the IP India register for the word mark BARABAR, then decides. The name is not changed in the app yet.
+
+## 2026-11-28 01:20 IST — Platform name: English options checked
+- What: owner asked for English names. Checked apps (web search) and domains (RDAP) for Workroll, Fairmark, Rollwise, Inkroll, Wageline, Muster, Daybook, TrueWage, Workmark, Plumbline, All Square, Foreman.
+- Evidence: free per RDAP: workroll.in, workroll.co.in, workroll.app, fairmark.in, fairmark.co.in, rollwise.in, inkroll.in, wageline.in, wageline.app. Ruled out by existing products in the same space: Muster HRMS and muster.co.in (attendance), Zoho Daybook, TrueWage (Indian gig-worker pay app), Workmark, PlumbLine Ops (software for trade businesses), All Square (bill split).
+- Next: owner picks; trademark search on IP India (classes 9 and 42) before any rename.
+
+## 2026-11-28 01:30 IST — Platform name: invented names checked
+- What: owner asked for unique, aesthetic names. Checked invented names for existing use (web search) and domains (RDAP).
+- Evidence: Kaarola: kaarola.com, .in and .app free; only use found is a Finnish actress's first name. Sahula: .in and .app free (.com taken); only a surname and a small UK company. Dhaagi: .com, .in and .app free; close to "Dhaaga", an Indian handmade-bag brand. Already in use: Byora (a GST billing app in India), Tulya (Indian food companies), Mehora (a watch brand), Sutrika, Mizaan, Ankan, Tanora (all domains taken).
+- Next: owner picks; trademark search on IP India before any rename.
+
+## 2026-11-28 01:35 IST — Platform name: names from the core features
+- What: owner said the core is inventory, wages and attendance, with more features later. Checked names built from those.
+- Evidence: Kaamal (काम + माल): no app found; kaamal.in and .app free, .com taken. Kaamdaam: no use found; .app free, .com and .in taken. Workstock: no app; .in free. Stockroll: no app; .app free.
+- Next: owner picks between Kaamal and Kaarola (or others); trademark search on IP India.
+
+## 2026-11-28 01:45 IST — Competitor scan (attendance, wages, inventory)
+- What: owner asked how many platforms already do these jobs. 11 web searches across staff attendance and payroll apps, HR suites, shop billing and inventory, SME manufacturing ERP, small-factory all-in-one apps, carpet, garment, tailor, jewellery and construction tools, and global maker inventory tools.
+- Evidence: about 115 named products found. Closest (attendance or salary plus stock or production for small factories): JobWork360, Werkfox, PagarPlus, AntToolz, Karkhana ERP; garment: VasanERP; carpet: Modern Tek (Bhadohi, custom Carpet ERP). Construction apps (SiteAttend, Onsite, Briklin, Constro) do labour attendance, wages and materials, in Hindi and offline in SiteAttend's case. Feature lists were read from search snippets only.
+- Next: owner decides whether to keep a competitor document in docs/.
+
+## 2026-11-28 13:10 IST — OCI deployment guide written
+- What: `docs/DEPLOY-OCI.md`. Part A: account, home region, MFA, budget alert, network and firewall, Ampere A1 machine, reserved IP, domain, backup bucket. Part B: Ubuntu, Node 24, Postgres 16 (non-superuser owner, so row-level security runs in `owner` mode with FORCE), systemd service on 127.0.0.1, Caddy HTTPS, nightly backups to Object Storage, restore test, demo seed, health alerts, update steps, a second project on the same machine.
+- Evidence: settings taken from the server code (`PORT` default 8791, `HOST`, `TRUST_PROXY`, `DATABASE_URL`, `BUNKAR_SECRET`, `ADMIN_KEYS`, `SEED_ADMIN`, `BASE`; `PG_RESET` warned against). Nothing deployed yet; not tried on a real OCI machine.
+- Next: owner creates the account (part A); then deploy (part B) by the owner or by Kiro with SSH access.
+
+## 2026-11-28 13:15 IST — Domain availability recheck
+- Evidence (RDAP): kaarola .com/.in/.app/.co.in all free; bunkaros .com/.in/.app/.co.in all free; kaamal .com taken, .in/.app/.co.in free; getkaamal and kaamalapp .com/.in free; sahula and workroll .com taken, .in/.app free; fairmark .com and .app taken.
+- Next: owner picks the name and buys the domain.
+
+## 2026-11-28 13:25 IST — Platform name for any trade, with meaning
+- What: owner wants a name for every kind of workshop or small business, with clear meaning. Checked domains (RDAP) and existing apps.
+- Evidence: all of .com/.in/.app free: kaarola, karmlekh, kaamlekh, shramlekh, kaarbahi, udyamlekh, sanchalo. Sanchalo is close to "Sanchalan", an existing site-management app with attendance (Play Store), so it was dropped.
+- Next: owner picks; IP India trademark search; buy the domain.
+
+## 2026-11-28 13:40 IST — Catchy English names checked
+- Evidence (RDAP): every plain English word or compound tried has .com taken (benchly, makerly, floorly, workwise, ledgerly, rosterly, workloom, workmill, benchloom, workcrate, shiftmill, tallymill...). .in and .app free: benchloom, workcrate, shiftmill, tallymill, workmill, ledgeloom, rollwork, shopthread, benchio. .com free only with a prefix or suffix: getworkroll, workrollhq, usebenchloom. Workmill is a project-management company (ZoomInfo); no app found for Benchloom, Workcrate or Shiftmill.
+- Next: owner picks; IP India search; buy .in + .app, and a prefixed .com if wanted.
+
+## 2026-11-28 13:50 IST — Names in the Workroll pattern
+- Evidence (RDAP): floorroll .com/.in/.app all free; shoproll, benchroll, craftroll, shoptally, benchtally .in + .app free (.com taken); getshoproll, getbenchroll, getcraftroll, getbenchtally, getworkroll .com free. Web search found no app named Shoproll, Benchroll, Craftroll or Floorroll.
+- Next: owner picks between Workroll and these; IP India search.
+
+## 2026-11-28 14:00 IST — Creative English names (no "roll")
+- Evidence (RDAP): .in + .app free: workhearth, fairbench, workanvil, shopkeel, handledger, benchkeep, tallywright. .com free with "get": getworkhearth, getfairbench, getworkanvil, getshopkeel, gethandledger. Plain .com taken for all 24 tried. Benchkeep is a craft-bookmark app on GitHub, so dropped. No app found for Workhearth, Fairbench, Workanvil or Shopkeel.
+- Next: owner picks.
+
+## 2026-11-28 14:10 IST — Name direction: Workroll
+- What: after Hindi, invented and English rounds, the owner prefers Workroll. Not final until the IP India trademark search is done.
+- Evidence (RDAP, this minute): see the reply; workroll.com is taken.
+- Next: owner searches IP India (classes 9, 42) and buys the domains; then a rename spec (app name, manifest, page title, docs) for approval.
+
+## 2026-11-28 14:25 IST — Names with all domains free, for the Indian market
+- What: owner's registrar showed workroll.in unavailable though RDAP shows it unregistered (likely reserved/premium or registrar lag). Searched for names with .com, .in and .app all free.
+- Evidence (RDAP; .in/.app checked one at a time after a 429 rate limit): all free: kaamroll, kaamyard, kaamex, kaarola, fabrely, floorroll, benchgrain, workhewn, workmettle, crewgrain, workpith. Many "Kaam…" apps exist (KaamDiary is an attendance app for karigars), so Kaam- names will look similar in app stores.
+- Next: owner checks the finalist at their registrar before deciding.
+
+## 2026-11-28 14:35 IST — "Kaam-" names checked
+- Evidence (RDAP): .com, .in and .app all free: kaamshala, kaamdhaga, kaamrekha, kaamdhan. kaamlekh: .com and .in free, .app unclear (302). No app found with these exact names; many other "Kaam…" apps exist (KaamKar, KaamVaala, KaamKrew, KaamDiary). Avoided combinations that read as the Sanskrit "kaam" (desire).
+- Next: owner picks and checks at the registrar.
+
+## 2026-11-30 03:50 IST — Public landing page built (SPEC-M19, branch `landing-page`, not committed)
+- What: 1ERP front page at `/`, app home moved to `/home`. Copy in English (default), Hindi and Hinglish; demo screens with "Demo data" badges; 11 openly licensed photos credited in the footer; WhatsApp "Request a demo" to 918604550510. Owner picked hero B, modules A, month A, roles B, CTA A from local versions; the other versions and the options panel are deleted. Independent review: no critical findings; the important ones (app language after leaving the page, bags badge, focus ring on indigo, Hinglish wording) and the minor ones (slip figures, softer research claim, Home and End keys, three Hindi words) are fixed.
+- Why: approved design `docs/landing-page-design.md`; owner steering for local versions and photos; D-008.
+- Evidence: typecheck 0 errors; lint 0 errors, 57 warnings; Vitest 91/91; build OK; e2e 63 passed, 2 failed. The 2 failures are `14-platform` line 38 (bag stitch line on the login card) on phone and desktop, which fail on `main` too since commit 5a33117; not touched.
+- Next: owner proofreads Hindi and Hinglish; owner says yes or no to commit; then the proposed M20 plan (home page for every manufacturing unit, industry-themed login) needs a spec and approval.
+
+## 2026-11-30 05:50 IST — PR-only rule for main: CI, issues, fixes
+- What: AGENTS.md rules g (nothing into main except a PR with green CI) and h (issues first). CI workflow with jobs app, server, e2e (PR #5, branch `ci/add-workflow`, made in a separate worktree from origin/main so the uncommitted landing work stayed untouched). Issues #2, #3, #4 raised from problems on main; the first CI runs exposed two timing problems in `14-platform`, raised as #7 and #8. Fixes for #2, #7 and #8 in PR #6 (into `ci/add-workflow`), merged once green.
+- Why: owner rule 2026-11-30.
+- Evidence: CI run 46326178300 on PR #6: app pass, server pass, e2e pass (54 passed). PR #6 merged into `ci/add-workflow` as eef2b8c; origin/main unchanged (0ee5db5).
+- Next: CI on PR #5; owner yes to merge it (deploys the demo) and to apply the main protection settings.
+
+## 2026-11-30 11:05 IST — main protected, CI merged
+- What: protected `main` (pull request required with 0 approvals; checks app, server, e2e required and branch up to date; admins included; force-push and deletion blocked). Merged PR #5 (CI workflow, AGENTS.md rules g and h, the 14-platform fixes from PR #6). Removed the temporary worktree `/tmp/bunkar-ci`.
+- Why: owner yes 2026-11-30 for both.
+- Evidence: protection read back from the GitHub API with those values; PR #5 merged as d92cda1; issues #2, #7, #8 closed by the merge; CI run 46360518180 started on main; demo `/api/health` returned ok.
+- Next: CI result on main; #3 and #4 open for any collaborator; the landing page goes through its own PR on the owner's "yes, commit".
+
+## 2026-11-30 13:10 IST — Landing page live on the demo
+- What: CI on PR #10 failed once on `04-stock` (Save ran before the photo was stored); raised #11 and fixed it in PR #12 (Save disabled while a photo is stored, on the five screens that use PhotoCapture; e2e `pickPhoto()` waits for the thumbnail). Merged #12, updated #10 with `main`, CI green, #10 merged (by Janu-Chaudhary). Local working copy switched to `main` (33b979c); temporary worktree removed.
+- Why: owner chose option B (fix first) and asked to merge into main and redeploy.
+- Evidence: PR #12 checks app, server, e2e pass, merged af2edd6, #11 closed. PR #10 checks app, server, e2e pass, merged 33b979c. Live demo: index.html has the new share tags, `/` shows the landing page in English with 12 photos and the WhatsApp link, `/api/health` ok.
+- Next: docs PR (this log, `TASKS.md` statuses, `docs/DEPLOY-OCI.md`); issues #3, #4, #9 open.
+
+## 2026-11-30 21:15 IST — SPEC-M20 built on `feature/industry-login` (local commits, not pushed)
+- What: spec approved; industry resolution (unit > invite > chooser > none); themed setup and login (rug or bag art, knotted border or stitch line, industry words; neutral look when nothing is known); "Log in" opens a chooser for carpet and bags on a new device, straight to /login on a joined one; home page copy for every manufacturing unit; brass, wood and pottery photos in place of three carpet photos; e2e 25-industry-login. Issue #14 raised (copy test reads "orders. 1ERP" as a rupee amount).
+- Why: owner proposal 2026-11-30, answers 1A 2A 3A, 4 confirmed, 5B; "commit after each important step, do not push".
+- Evidence: Vitest 97 passed; typecheck 0; lint 0 errors, 57 warnings; full e2e 71 passed (11.3 min). Commits eb5b1d6, d14f9bb, 2db5a70, d6dae9a, 0a112ae, a43525e, dddd300, 6f2a632.
+- Next: owner looks at it locally; then push and a PR on the owner's yes; Hindi and Hinglish proofreading at the end (#9).
+
+## 2026-12-01 00:45 IST — SPEC-M20 live on the demo
+- What: pushed `feature/industry-login`, opened PR #15, CI green, merged as b96998b on the owner's yes. Local working copy back on `main`.
+- Evidence: PR #15 checks app, server, e2e pass. Live demo in a browser: "Contact us" button, Bags badge "Built", Log in opens the chooser, Bags opens `/setup?industry=bags` with the bag look and the stitch line; `/api/health` ok.
+- Next: #9 proofreading, #14 copy test fix, docs PR (this log, TASKS round 8 heading, docs/DEPLOY-OCI.md).
+
+## 2026-12-01 01:30 IST — Custom domain 1erp.solutions
+- What: owner bought 1erp.solutions and connected it to the Render service. Checked it; raised #16 for the docs that named only onrender.com and fixed them (README Deploy, docs/deploy.md seed and a Domain section with how a phone moves, design doc open item closed).
+- Why: owner, 2026-12-01.
+- Evidence: `https://1erp.solutions/` 200 and `/api/health` ok; `http://` and `www.` 301 to `https://1erp.solutions/`; certificate CN=1erp.solutions, Google Trust Services, valid to 2027-02-28; live page in a browser shows the new landing page and all photos, no page errors; the old onrender.com address still returns 200.
+- Next: phones that used the old address sync there once and join again on 1erp.solutions; keep the old address until they have.

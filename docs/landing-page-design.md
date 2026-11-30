@@ -84,7 +84,7 @@ From the handover: one page width (max 90rem, padding 20px phone to 80px wide), 
 - **Demo screenshots**: capture from the seeded demo unit, in all three languages. Needs the demo unit to be running.
 - **Hindi copy** needs human proofreading.
 - **Search visibility**: a Vite single-page app is rendered by JavaScript. Add title, description and social-share tags now; prerendering later only if search traffic matters.
-- **Domain**: the page lives on the current `onrender.com` address. A custom domain later means phones must sync and rejoin (offline data is per address).
+- **Domain**: done 2026-12-01, the site is at https://1erp.solutions. Phones that used the `onrender.com` address sync there once, then join again on the new address (offline data is per address; README, Deploy).
 
 ## 10. Build plan (after approval)
 1. Foundation: route change, landing shell, i18n dictionary files, the copy-rules test.

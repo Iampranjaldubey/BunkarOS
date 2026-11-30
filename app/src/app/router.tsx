@@ -52,11 +52,12 @@ export const router = createBrowserRouter([
   { path: '/admin/units/:unitId', element: <AdminUnitPage /> },
   { path: '/admin/new', lazy: () => import('../admin/AdminNewOrgPage').then((m) => ({ Component: m.default })) },
   { path: '/admin/industries', lazy: () => import('../admin/AdminIndustriesPage').then((m) => ({ Component: m.default })) },
+  // The public landing page (SPEC-M19). A device with a session goes straight to the app home.
+  { path: '/', lazy: () => import('../landing/LandingRoute').then((m) => ({ Component: m.default })) },
   {
-    path: '/',
     element: (<RequireSession><AppLayout /></RequireSession>),
     children: [
-      { index: true, element: <HomePage /> },
+      { path: 'home', element: <HomePage /> },
       { path: 'more', element: <MorePage /> },
       { path: 'log', element: guard('log.view', <LogPage />) },
       { path: 'settings', element: <SettingsPage /> },

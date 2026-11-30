@@ -7,7 +7,7 @@ import { cn } from '../../lib/utils';
  * Danger / success fills are for the one confirming action of a flow (pay, give out), never side by side.
  * Press = a tiny scale down; hover = a colour step.
  */
-const button = cva(
+export const buttonVariants = cva(
   'inline-flex items-center justify-center gap-2 rounded-xl font-medium whitespace-nowrap ' +
     'transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out)] select-none ' +
     'disabled:opacity-50 disabled:pointer-events-none ' +
@@ -38,14 +38,14 @@ const button = cva(
 
 export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof button> {}
+    VariantProps<typeof buttonVariants> {}
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, block, type = 'button', ...props }, ref) => (
     <button
       ref={ref}
       type={type}
-      className={cn(button({ variant, size, block }), className)}
+      className={cn(buttonVariants({ variant, size, block }), className)}
       {...props}
     />
   ),

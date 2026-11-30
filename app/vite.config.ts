@@ -22,7 +22,7 @@ export default defineConfig({
         background_color: '#f6f3ed',
         display: 'standalone',
         orientation: 'portrait',
-        start_url: '/',
+        start_url: '/home',
         scope: '/',
         icons: [
           { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },

@@ -45,11 +45,17 @@ const LANG_KEY = 'bunkar.lang';
 export const LANGS: Lang[] = ['hi', 'hin', 'en'];
 export const LANG_LABEL: Record<Lang, string> = { hi: 'हिंदी', hin: 'Hinglish', en: 'EN' };
 
-export function getLang(): Lang {
+/** The language this device chose (hi, hin or en), or null when it never chose one. */
+export function getStoredLang(): Lang | null {
   try {
     const s = localStorage.getItem(LANG_KEY);
-    return s === 'en' || s === 'hin' ? s : 'hi';
-  } catch { return 'hi'; }
+    return s === 'en' || s === 'hin' || s === 'hi' ? s : null;
+  } catch { return null; }
+}
+
+export function getLang(): Lang {
+  const s = getStoredLang();
+  return s === 'en' || s === 'hin' ? s : 'hi';
 }
 
 function interpolate(str: string, vars?: Record<string, string | number>): string {
@@ -81,17 +87,24 @@ export function t(key: string, vars?: Record<string, string | number>): string {
 interface LangContextValue {
   lang: Lang;
   setLang: (l: Lang) => void;
+  /** Shows `l` while this device has no saved choice, without saving it (the landing page: English; the app: Hindi). */
+  setFallbackLang: (l: Lang) => void;
   t: (key: string, vars?: Record<string, string | number>) => string;
 }
 const LangContext = createContext<LangContextValue | null>(null);
 
-export function LangProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(() => getLang());
-  const [ready, setReady] = useState<boolean>(() => Boolean(DICTS[getLang()]));
+/**
+ * `defaultLang` is used only when this device never chose a language, and is not saved: the public landing page
+ * opens in English, while the app stays Hindi-first for a munshi who opens it directly.
+ */
+export function LangProvider({ children, defaultLang }: { children: ReactNode; defaultLang?: Lang }) {
+  const [lang, setLangState] = useState<Lang>(() => getStoredLang() ?? defaultLang ?? 'hi');
+  const [ready, setReady] = useState<boolean>(() => Boolean(DICTS[getStoredLang() ?? defaultLang ?? 'hi']));
   const [pack, setPack] = useState(packId);
   useEffect(() => { const on = () => setPack(packId); packListeners.add(on); return () => { packListeners.delete(on); }; }, []);
 
   useEffect(() => {
+    document.documentElement.lang = lang === 'hin' ? 'hi-Latn' : lang;
     if (!DICTS[lang]) void loadLang(lang).then(() => setReady(true));
   }, [lang]);
 
@@ -102,8 +115,14 @@ export function LangProvider({ children }: { children: ReactNode }) {
     else setLangState(l);
   }, []);
 
+  const setFallbackLang = useCallback((l: Lang) => {
+    if (getStoredLang()) return; // the device chose a language: keep it
+    if (!DICTS[l]) void loadLang(l).then(() => { if (!getStoredLang()) setLangState(l); });
+    else setLangState(l);
+  }, []);
+
   // `pack` is in the deps so every screen re-renders with the industry's words when the org arrives.
-  const value = useMemo<LangContextValue>(() => ({ lang, setLang, t: (key, vars) => translate(lang, key, vars) }), [lang, setLang, pack]); // eslint-disable-line react-hooks/exhaustive-deps
+  const value = useMemo<LangContextValue>(() => ({ lang, setLang, setFallbackLang, t: (key, vars) => translate(lang, key, vars) }), [lang, setLang, setFallbackLang, pack]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!ready) return null;
   return createElement(LangContext.Provider, { value }, children);
 }
@@ -112,7 +131,7 @@ export function useT(): LangContextValue {
   const ctx = useContext(LangContext);
   if (!ctx) {
     const lang = getLang();
-    return { lang, setLang: () => {}, t: (key, vars) => translate(lang, key, vars) };
+    return { lang, setLang: () => {}, setFallbackLang: () => {}, t: (key, vars) => translate(lang, key, vars) };
   }
   return ctx;
 }

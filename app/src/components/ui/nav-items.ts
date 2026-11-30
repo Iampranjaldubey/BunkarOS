@@ -8,14 +8,14 @@ export interface NavItem { to: string; icon: LucideIcon; labelKey: string; actio
 /** Bottom bar (phone): five destinations. */
 export const PRIMARY: Record<Role, NavItem[]> = {
   owner: [
-    { to: '/', icon: Home, labelKey: 'nav.home' },
+    { to: '/home', icon: Home, labelKey: 'nav.home' },
     { to: '/attendance', icon: CalendarCheck, labelKey: 'nav.attendance', module: 'attendance' },
     { to: '/stock', icon: Boxes, labelKey: 'nav.stock', module: 'stock' },
     { to: '/orders', icon: ClipboardList, labelKey: 'nav.orders', module: 'orders' },
     { to: '/more', icon: MoreHorizontal, labelKey: 'nav.more' },
   ],
   staff: [
-    { to: '/', icon: Home, labelKey: 'nav.home' },
+    { to: '/home', icon: Home, labelKey: 'nav.home' },
     { to: '/attendance', icon: CalendarCheck, labelKey: 'nav.attendance', module: 'attendance' },
     { to: '/stock', icon: Boxes, labelKey: 'nav.stock', module: 'stock' },
     { to: '/orders', icon: ClipboardList, labelKey: 'nav.orders', module: 'orders' },

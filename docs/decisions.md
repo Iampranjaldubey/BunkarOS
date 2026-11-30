@@ -245,6 +245,19 @@ Terms:
   - The worker's own page keeps "नमस्ते, {name}" as its heading. It is a personal page opened from WhatsApp, and decision 4A was about the owner's Home.
   - Fonts: Mukta stays for the interface; Eczar replaces Tiro Devanagari Hindi for titles.
 
+### D-008 Public landing page (SPEC-M19)
+- **Status:** decided by owner (2026-11-29, design picks 2026-11-30). Built on branch `landing-page`; reaches `main` through its pull request.
+- **Decision:**
+  - `/` is the public 1ERP front page; the app home moves to `/home`. A device with a session, or an installed app, skips the front page.
+  - The front page opens in English, with Hindi and Hinglish in the switch. The app stays Hindi-first; the front page never saves a language.
+  - No testimonials, logos, counters or prices. "Request a demo" opens WhatsApp `918604550510` with a prefilled message.
+  - Openly licensed photos (CC0, CC BY, CC BY-SA) illustrate the trades, credited in the footer, with a note that they are not 1ERP customers.
+  - Bags is described as "Pack built, looking for a partner" until a partner confirms in writing.
+- **Notes:**
+  - Offline data is stored per address, not per path, so moving the app home to `/home` loses nothing on phones. Installed apps with the old `start_url: '/'` still open the app (the installed-app check).
+  - product.md §8.9 still says the founders' admin shows workers, wages and stock. Since SPEC-M18 it shows usage only (README, `server/routes.mjs`); the landing FAQ follows the code. Update product.md when convenient.
+- **Proposed next (2026-11-30, not decided):** home page positioned for every manufacturing unit, and an industry chooser before login with an industry-themed login screen. This would reverse commit `5a33117` (neutral login for every industry, by a teammate) and would make the `14-platform` stitch-line check pass again. Needs its own spec and the teammate's agreement.
+
 ## Data-model differences
 
 The brief says the code is authoritative about the data model, so record the difference and do not change the code. For each item the owner should either accept the current behaviour or ask for a spec to change it.

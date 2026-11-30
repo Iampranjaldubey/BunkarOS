@@ -47,6 +47,7 @@ Status legend: Draft | Approved | Built.
 | SPEC-M16 | Server integrity (locked-month reversals, wage amounts, stock below zero, same-day undo, photo ids) + paid month from the saved payment | Approved (user goal 2026-11-02) |
 | SPEC-M17 | Visual redesign "Loom and register": new design system, carpet moments, purposeful motion, phone + desktop web | Built 2026-11-06 (not committed) |
 | SPEC-M18 | Platform base: organisations, industries, modules, invites, row-level security, founders' console | Built 2026-11-06 (not committed) |
+| SPEC-M19 | Public landing page at `/`, app home moved to `/home` | Built 2026-11-30, pull request into main |
 
 ---
 
@@ -467,6 +468,24 @@ Status legend: Draft | Approved | Built.
   - AC11: typecheck 0, lint 0 errors, Vitest and server tests pass.
 - **Out:** billing and plans, custom fields, branding or a domain per organisation, self sign-up, founders reading business data, bag-specific pay rules (M20), per-unit running state (M21), renaming the platform.
 - **Approval answers (owner 2026-11-06):** the founders' unit page shows usage only (counts, entries per user per day, last activity); the SPEC-M09 views of workers, worker codes, wages, stock, orders and entries are removed, and e2e 08 changes with them. Bags v0 is part of this spec.
+
+### SPEC-M19 — Public landing page (1ERP front page)
+- **Why:** `/` was the app itself, so a visitor had nowhere to land. Approved design: `docs/landing-page-design.md` (owner 2026-11-29). Process and rules follow the Chardi handover (design, approval, tests first, real-browser checks, independent review, publish only on an explicit yes).
+- **Owner decisions (2026-11-29):** name 1ERP; multi-industry platform (carpet built, bags pack built); landing at `/`, app home at `/home`; no testimonials, logos, counters or pricing; "Request a demo" opens WhatsApp `wa.me/918604550510` with a prefilled message; landing opens in English with Hindi and Hinglish in the switch, the app stays Hindi-first; openly licensed photos allowed. Design picks from local versions: hero B (wide loom photo), modules A (cards with photos), month A (tabs), owner and munshi B (four cards), final call to action A (indigo with yarn photo).
+- **Built:**
+  - `app/src/landing/`: header, hero, problem, modules, a month in 1ERP (four tabs with demo screens), owner and munshi, made for the shop floor, industries, how to start, FAQ, final call to action, footer with photo credits. Lazy-loaded, so the app bundle does not grow.
+  - Copy in `app/src/i18n/landing.{en,hi,hin}.ts` (keys `land.*`). Hindi and Hinglish flagged for human proofreading.
+  - Demo screens drawn in code with made-up names and figures, each with a "Demo data" badge.
+  - 11 photos (CC0, CC BY, CC BY-SA from Wikimedia Commons and rawpixel) as WebP at 800 and 1600 px in `app/src/landing/img/`, credited in the footer with title, author, licence and source, and the note that they show the trades, not 1ERP customers. Not precached by the service worker.
+  - Routing: `/` shows the landing page; a device with a session, or an installed app, goes to `/home`. Nav items, the side menu, the bottom bar, the login redirect, the owner usage record and the PWA `start_url` now use `/home`.
+  - Language: `LangProvider` takes a `defaultLang` and `setFallbackLang` that never save a choice; the landing page shows English only while the device has no saved language, and hands Hindi back when it is left.
+  - `server/static.mjs` serves `.webp` and `.jpg` with the right type.
+- **Acceptance (all met 2026-11-30):**
+  - AC1 Vitest `landing.copy.test.ts`: same keys in three languages; no em dash, en dash or ampersand; no banned words; no competitor, exclusivity or customer names; no digits except 1ERP and A4; no price, savings or customer claims; FAQ says what 1ERP does not do (invoicing, GST); bags badge and prices stated honestly; Hinglish in Latin script, Hindi in Devanagari.
+  - AC2 e2e `24-landing.spec.ts`: English page with one h1 and a WhatsApp link; language switch and memory; Hindi in the app after leaving the front page; logged-in and installed devices skip the page; demo badges in every language; month tabs with arrow, Home and End keys; FAQ answers in the page; no options panel; no sideways scroll, text at least 12 px and tap targets at least 44 px at 320, 390, 1024, 1440 and 1920 px in light and dark in all languages; every photo loads with alt text and is credited; no raw keys and ordered headings.
+  - AC3 the existing e2e specs pass with `fixtures.ts` expecting `/home` after login.
+  - AC4 typecheck 0, lint 0 errors, Vitest pass, build pass.
+- **Out:** sign-up (organisations stay founder-created, SPEC-M18), pricing, testimonials, a blog or guides, industry-themed login (proposed 2026-11-30, needs its own spec), a custom domain.
 
 ## Scope — Out (all modules)
 Custom fields and WhatsApp cards (not yet, D15), GST/invoicing, payment gateway, subscription billing, multi-branch, AI/voice, push notifications, barcodes/QR, supplier ledger, per-carpet loom tracking, thekedar chain, tauli, exporter links, Tally export, IVR.

@@ -22,7 +22,7 @@ export function BottomNav({ role }: { role: Role }) {
             <li key={item.to} className="flex-1">
               <NavLink
                 to={item.to}
-                end={item.to === '/'}
+                end={item.to === '/home'}
                 className={({ isActive }) => cn(
                   'relative flex min-h-14 flex-col items-center justify-center gap-1 py-1.5 text-xs font-medium transition-colors',
                   'focus-visible:outline focus-visible:outline-3 focus-visible:-outline-offset-2 focus-visible:outline-accent-ink',

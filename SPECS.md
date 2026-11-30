@@ -45,9 +45,9 @@ Status legend: Draft | Approved | Built.
 | SPEC-M14 | Owner override on any wage line before payment, with a reason; logged correction of a paid month | Built 2026-11-02 |
 | SPEC-M15 | Finished carpet catalogue: photos, design, size, piece tag or quantity, prices, reserve, deliver, sell directly, write off | Built 2026-11-02 (with DM-004) |
 | SPEC-M16 | Server integrity (locked-month reversals, wage amounts, stock below zero, same-day undo, photo ids) + paid month from the saved payment | Approved (user goal 2026-11-02) |
-| SPEC-M17 | Visual redesign "Loom and register": new design system, carpet moments, purposeful motion, phone + desktop web | Built 2026-11-06 (not committed) |
-| SPEC-M18 | Platform base: organisations, industries, modules, invites, row-level security, founders' console | Built 2026-11-06 (not committed) |
-| SPEC-M19 | Public landing page at `/`, app home moved to `/home` | Built 2026-11-30, pull request into main |
+| SPEC-M17 | Visual redesign "Loom and register": new design system, carpet moments, purposeful motion, phone + desktop web | Built 2026-11-06, on main (1fe1b9d) |
+| SPEC-M18 | Platform base: organisations, industries, modules, invites, row-level security, founders' console | Built 2026-11-06, on main (bcf6fb8) |
+| SPEC-M19 | Public landing page at `/`, app home moved to `/home` | Built 2026-11-30, on main (PR #10) |
 
 ---
 
@@ -385,7 +385,7 @@ Status legend: Draft | Approved | Built.
   - AC3 with `prefers-reduced-motion: reduce` no animation runs (checked in a browser).
   - AC4 before / after screenshots at 390 and 1440, light and dark, in `docs/screenshots/m17/`; the unslop checklist is run on them.
   - AC5 added JS ≤ 45 KB gzipped against the 2026-11-05 build; fonts: Tiro removed, Eczar 500 added.
-- **Status:** built 2026-11-06 (not committed).
+- **Status:** built 2026-11-06, on main (bcf6fb8).
 - **Out:** new features, new screens, changes to wage / stock / order rules, a marketing landing page, generated images.
 
 ### SPEC-M18 — Platform base: organisations, industries, modules, invites

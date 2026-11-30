@@ -165,4 +165,10 @@ export default {
   'land.photo.stitching': 'Kaam ki mez par kapda silte haath',
   'land.photos.note': 'Tasveerein khule license waali hain aur dhandhe ko dikhati hain, 1ERP ke customers ko nahin.',
   'land.photos.credits': 'Photo credits',
+
+  // Industry chooser behind Log in (SPEC-M20).
+  'land.chooser.title': 'Apni unit mein log in karein',
+  'land.chooser.lead': 'Aapki unit kis dhandhe ki hai?',
+  'land.chooser.hint': 'Apne naam aur PIN se log in karein',
+  'land.chooser.other': 'Koi aur dhandha? Unit shuru karne ke liye WhatsApp par poochhein.',
 } as Record<string, string>;

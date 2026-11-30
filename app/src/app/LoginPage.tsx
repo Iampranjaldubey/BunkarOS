@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Delete, Store } from 'lucide-react';
 import { getUnitName } from './unit-name';
 import { Button } from '../components/ui/Button';
@@ -16,6 +16,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'del'];
 export default function LoginPage() {
   const { t } = useT();
   const navigate = useNavigate();
+  const { search } = useLocation();
   const { refreshUnit } = useSession();
   const [users, setUsers] = useState<UserP[] | null>(null);
   const [picked, setPicked] = useState<UserP | null>(null);
@@ -26,12 +27,12 @@ export default function LoginPage() {
   useEffect(() => {
     void (async () => {
       const meta = await getUnitMeta();
-      if (!meta) { navigate('/setup', { replace: true }); return; }
+      if (!meta) { navigate(`/setup${search}`, { replace: true }); return; } // keep ?industry= from the chooser (SPEC-M20)
       let list = await listLoginUsers(meta.unitId);
       if (list.length === 0) { await bootstrapUsers(); list = await listLoginUsers(meta.unitId); }
       setUsers(list);
     })();
-  }, [navigate]);
+  }, [navigate, search]);
 
   useEffect(() => {
     if (lockLeft <= 0) return;

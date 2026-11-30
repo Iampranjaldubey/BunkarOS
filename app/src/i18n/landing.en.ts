@@ -167,4 +167,10 @@ export default {
   'land.photo.stitching': 'Hands stitching fabric at a work table',
   'land.photos.note': 'Photos are openly licensed and show the trades, not 1ERP customers.',
   'land.photos.credits': 'Photo credits',
+
+  // Industry chooser behind Log in (SPEC-M20).
+  'land.chooser.title': 'Log in to your unit',
+  'land.chooser.lead': 'Which trade is your unit in?',
+  'land.chooser.hint': 'Log in with your name and PIN',
+  'land.chooser.other': 'Another trade? Ask us on WhatsApp to set up your unit.',
 } as Record<string, string>;

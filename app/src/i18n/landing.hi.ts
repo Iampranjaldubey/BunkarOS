@@ -165,4 +165,10 @@ export default {
   'land.photo.stitching': 'काम की मेज़ पर कपड़ा सिलते हाथ',
   'land.photos.note': 'तस्वीरें खुले लाइसेंस वाली हैं और धंधे को दिखाती हैं, 1ERP के ग्राहकों को नहीं।',
   'land.photos.credits': 'तस्वीरों का श्रेय',
+
+  // Industry chooser behind Log in (SPEC-M20).
+  'land.chooser.title': 'अपनी यूनिट में लॉग इन करें',
+  'land.chooser.lead': 'आपकी यूनिट किस धंधे की है?',
+  'land.chooser.hint': 'अपने नाम और पिन से लॉग इन करें',
+  'land.chooser.other': 'कोई और धंधा? यूनिट शुरू करने के लिए WhatsApp पर पूछें।',
 } as Record<string, string>;

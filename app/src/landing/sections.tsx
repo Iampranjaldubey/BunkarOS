@@ -1,10 +1,10 @@
 import { ChevronDown, ClipboardX, Languages, MessageCircle, Smartphone, WifiOff, Scale, Package, HandCoins, type LucideIcon } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge';
 import { buttonVariants } from '../components/ui/Button';
 import { cn } from '../lib/utils';
 import { useT } from '../i18n';
 import { Container, DemoLink, Section, SectionHead } from './kit';
+import { LoginEntry } from './LoginEntry';
 import { Photo } from './Photo';
 import type { PhotoId } from './photos';
 
@@ -141,7 +141,7 @@ export function FinalCta() {
       <p className="max-w-2xl text-lg text-on-fill">{t('land.final.lead')}</p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <DemoLink variant="secondary" className="focus-visible:outline-on-fill" />
-        <Link to="/login" className={cn(buttonVariants({ variant: 'ghost', size: 'lg' }), 'text-on-fill hover:bg-on-fill/10 hover:text-on-fill focus-visible:outline-on-fill')}>{t('land.final.login')}</Link>
+        <LoginEntry className={cn(buttonVariants({ variant: 'ghost', size: 'lg' }), 'text-on-fill hover:bg-on-fill/10 hover:text-on-fill focus-visible:outline-on-fill')}>{t('land.final.login')}</LoginEntry>
       </div>
     </>
   );

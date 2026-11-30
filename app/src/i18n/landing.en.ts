@@ -1,7 +1,7 @@
 // SPEC-M19: the public landing page. Every key starts with land. so it never collides with an app word.
 // Rules (checked by src/landing/landing.copy.test.ts): no em dash, no ampersand, no banned words, no invented numbers.
 export default {
-  'land.meta.title': '1ERP: attendance, wages, stock and orders for your unit',
+  'land.meta.title': '1ERP: attendance, wages, stock and orders for every manufacturing unit',
   'land.meta.description': '1ERP keeps attendance, wages, advances, raw material stock and buyer orders in one app for small manufacturers. Works on a phone, works without internet, in Hindi, Hinglish and English.',
   'land.skip': 'Skip to content',
 
@@ -14,20 +14,20 @@ export default {
   'land.cta.demo': 'Request a demo',
 
   'land.hero.title': 'Run your unit from one register, not five notebooks',
-  'land.hero.lead': '1ERP keeps attendance, wages, advances, raw material stock and buyer orders together. It works on a phone, works without internet, and speaks Hindi, Hinglish and English.',
+  'land.hero.lead': 'For any small manufacturing unit with workers, raw material and buyer orders, 1ERP keeps attendance, wages, advances, stock and orders together. It works on a phone, works without internet, and speaks Hindi, Hinglish and English.',
   'land.hero.see': 'See how a month works',
   'land.hero.note': 'Invite only for now. We set up each unit with you.',
 
   'land.problem.title': 'Paper and Excel fail in the same four places',
-  'land.problem.lead': 'We talked to carpet makers in Bhadohi about how they run a unit. The same four problems came up again and again.',
+  'land.problem.lead': 'We started with carpet units in Bhadohi and asked how they run their work. The same four problems came up again and again, and they are the same in any unit that pays workers by the day or by the piece.',
   'land.problem.p1.t': 'Wages end in arguments',
   'land.problem.p1.d': 'When the working behind a wage figure is not shown, the month end turns into a dispute.',
   'land.problem.p2.t': 'Advances get forgotten',
   'land.problem.p2.d': 'A peshgi given on one day is hard to recover correctly on payday.',
   'land.problem.p3.t': 'Stock is a guess',
-  'land.problem.p3.d': 'Nobody knows how much wool or yarn is left until a loom stops.',
+  'land.problem.p3.d': 'Nobody knows how much raw material is left until work stops for lack of it.',
   'land.problem.p4.t': 'Orders live in memory',
-  'land.problem.p4.d': 'Which carpet is due this week, and which one is already late, sits in a notebook or in someone\'s head.',
+  'land.problem.p4.d': 'Which order is due this week, and which one is already late, sits in a notebook or in someone\'s head.',
 
   'land.modules.title': 'One app for the whole unit',
   'land.modules.lead': 'Every module keeps its own history. Nothing is deleted. A mistake is corrected with a reason.',
@@ -38,7 +38,7 @@ export default {
   'land.modules.advances.t': 'Advances',
   'land.modules.advances.d': 'Record every advance, in cash or by UPI. It is recovered from the pay, never more than what remains.',
   'land.modules.stock.t': 'Raw material stock',
-  'land.modules.stock.d': 'Wool, yarn, dye and more, with stock in, stock out and a monthly ledger. Low stock is flagged.',
+  'land.modules.stock.d': 'Yarn, fabric, dye, metal or wood: whatever your unit buys, with stock in, stock out and a monthly ledger. Low stock is flagged.',
   'land.modules.orders.t': 'Buyer orders',
   'land.modules.orders.d': 'New, in production, finished, delivered. Partial deliveries, due dates, and late orders shown first.',
   'land.modules.catalogue.t': 'Finished goods catalogue',
@@ -74,7 +74,7 @@ export default {
   'land.works.worker.d': 'A WhatsApp link opens the worker\'s month, advances and pay on their own phone. Nothing to log in to.',
 
   'land.ind.title': 'Built for how each trade works',
-  'land.ind.lead': 'One platform, with a pack for each trade: its words, its jobs and its sizes.',
+  'land.ind.lead': 'One platform for every manufacturing unit, with a pack for each trade: its words, its jobs and its sizes.',
   'land.ind.carpet.t': 'Carpet',
   'land.ind.carpet.badge': 'Built',
   'land.ind.carpet.d': 'A catalogue of finished carpets with photos, design and size. Jobs such as weaver and finisher.',

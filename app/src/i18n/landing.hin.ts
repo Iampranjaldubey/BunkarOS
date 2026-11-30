@@ -1,6 +1,6 @@
 // SPEC-M19: landing page, Hinglish (Hindi in Roman letters). Flagged for human proofreading (product.md §15).
 export default {
-  'land.meta.title': '1ERP: aapki unit ki haaziri, pagaar, stock aur order',
+  'land.meta.title': '1ERP: har manufacturing unit ke liye haaziri, pagaar, stock aur order',
   'land.meta.description': '1ERP chhote kaarkhaanon ke liye haaziri, pagaar, advance, kachche maal ka stock aur buyer ke order ek app mein rakhta hai. Phone par chalta hai, bina internet ke bhi chalta hai, Hindi, Hinglish aur English mein.',
   'land.skip': 'Seedhe main hisse par jaayein',
 
@@ -13,20 +13,20 @@ export default {
   'land.cta.demo': 'Demo maangein',
 
   'land.hero.title': 'Apni unit ek register se chalaiye, paanch copy se nahin',
-  'land.hero.lead': '1ERP mein haaziri, pagaar, advance, kachche maal ka stock aur buyer ke order ek saath rehte hain. Phone par chalta hai, bina internet ke bhi chalta hai, aur Hindi, Hinglish aur English mein hai.',
+  'land.hero.lead': 'Har us chhoti manufacturing unit ke liye jahan kaarigar, kachcha maal aur buyer ke order hain. 1ERP mein haaziri, pagaar, advance, stock aur order ek saath rehte hain. Phone par chalta hai, bina internet ke bhi chalta hai, aur Hindi, Hinglish aur English mein hai.',
   'land.hero.see': 'Dekhiye ek mahina kaise chalta hai',
   'land.hero.note': 'Abhi sirf invite se. Har unit hum aapke saath baithkar shuru karte hain.',
 
   'land.problem.title': 'Kaagaz aur Excel chaar jagah ek jaise fail hote hain',
-  'land.problem.lead': 'Humne Bhadohi ke carpet banane waalon se poochha ki woh unit kaise chalate hain. Yahi chaar dikkatein baar-baar saamne aayin.',
+  'land.problem.lead': 'Humne Bhadohi ki carpet units se shuruaat ki aur poochha ki woh kaam kaise chalate hain. Yahi chaar dikkatein baar-baar saamne aayin, aur yeh har us unit mein ek jaisi hain jahan dihaadi ya nag ke hisaab se pagaar di jaati hai.',
   'land.problem.p1.t': 'Pagaar par jhagda hota hai',
   'land.problem.p1.d': 'Jab pagaar ka hisaab dikhta hi nahin, to mahine ke aakhir mein behas ho jaati hai.',
   'land.problem.p2.t': 'Advance bhool jaate hain',
   'land.problem.p2.d': 'Kisi din di gayi peshgi ko pagaar ke din sahi kaatna mushkil hota hai.',
   'land.problem.p3.t': 'Stock andaaze se chalta hai',
-  'land.problem.p3.d': 'Oon ya dhaaga kitna bacha hai, yeh tab pata chalta hai jab kargha ruk jaata hai.',
+  'land.problem.p3.d': 'Kachcha maal kitna bacha hai, yeh tab pata chalta hai jab uske bina kaam ruk jaata hai.',
   'land.problem.p4.t': 'Order yaaddaasht mein rehte hain',
-  'land.problem.p4.d': 'Is hafte kaun sa carpet dena hai aur kaun sa late hai, yeh copy mein ya kisi ke dimaag mein rehta hai.',
+  'land.problem.p4.d': 'Is hafte kaun sa order dena hai aur kaun sa late hai, yeh copy mein ya kisi ke dimaag mein rehta hai.',
 
   'land.modules.title': 'Poori unit ke liye ek app',
   'land.modules.lead': 'Har hisse ka apna history rehta hai. Kuch mitta nahin. Galti wajah likhkar sudhaari jaati hai.',
@@ -37,7 +37,7 @@ export default {
   'land.modules.advances.t': 'Advance',
   'land.modules.advances.d': 'Har advance cash ya UPI se darj karein. Woh pagaar se katta hai, bachi rakam se zyaada kabhi nahin.',
   'land.modules.stock.t': 'Kachche maal ka stock',
-  'land.modules.stock.d': 'Oon, dhaaga, rang aur baaki saamaan, aavak, jaavak aur mahine ke khaate ke saath. Kam stock par nishaan lagta hai.',
+  'land.modules.stock.d': 'Dhaaga, kapda, rang, dhaatu ya lakdi: aapki unit jo bhi khareedti hai, aavak, jaavak aur mahine ke khaate ke saath. Kam stock par nishaan lagta hai.',
   'land.modules.orders.t': 'Buyer ke order',
   'land.modules.orders.d': 'Naya, ban raha hai, taiyaar, deliver. Thodi-thodi delivery, tareekhen, aur late order sabse upar.',
   'land.modules.catalogue.t': 'Taiyaar maal ka catalogue',
@@ -73,7 +73,7 @@ export default {
   'land.works.worker.d': 'WhatsApp ka ek link kaarigar ke apne phone par uska mahina, advance aur pagaar khol deta hai. Log in ki zaroorat nahin.',
 
   'land.ind.title': 'Har dhandhe ke tareeke ke hisaab se',
-  'land.ind.lead': 'Ek platform, aur har dhandhe ka apna pack: uske shabd, uske kaam aur uske size.',
+  'land.ind.lead': 'Har manufacturing unit ke liye ek platform, aur har dhandhe ka apna pack: uske shabd, uske kaam aur uske size.',
   'land.ind.carpet.t': 'Carpet',
   'land.ind.carpet.badge': 'Taiyaar',
   'land.ind.carpet.d': 'Taiyaar carpet ka catalogue, photo, design aur size ke saath. Weaver aur finisher jaise kaam.',

@@ -96,7 +96,7 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 ## Round 8 — Every manufacturing unit, industry-themed login (SPEC-M20; approved 2026-11-30; branch `feature/industry-login`)
 | # | Spec | Deliverable | Status | Evidence |
 |---|---|---|---|---|
-| 56 | M20 | Industry resolution for setup and login (unit > invite > chooser > none), pure and tested | TODO | |
+| 56 | M20 | Industry resolution for setup and login (unit > invite > chooser > none), pure and tested | DONE | vitest auth-industry.test 6/6 |
 | 57 | M20 | Themed setup and login: industry art, signature band, words | TODO | |
 | 58 | M20 | Industry chooser behind "Log in" on the landing page | TODO | |
 | 59 | M20 | Home page copy and photos for every manufacturing unit | TODO | |

@@ -39,7 +39,7 @@ function InviteForm({ token, onIndustry }: { token?: string; onIndustry?: (indus
     let live = true;
     void lookupInvite({ token }).then((r) => { if (!live) return; if (r.ok) { setInfo(r.info); onIndustry?.(r.info.industry); } else setErr(r.error); });
     return () => { live = false; };
-  }, [token]);
+  }, [token, onIndustry]); // onIndustry is a state setter: stable
 
   const find = async () => {
     setErr(''); setBusy(true);

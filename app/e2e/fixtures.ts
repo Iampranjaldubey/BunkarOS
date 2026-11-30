@@ -132,6 +132,11 @@ export async function localRecords(page: Page): Promise<{ id: string; type: stri
   });
 }
 /** Wait until the header badge says everything is synced. */
+/** Pick the test photo and wait until it is stored (its thumbnail shows): Save waits for the photo (#11). */
+export async function pickPhoto(page: Page) {
+  await page.locator('input[type=file]').setInputFiles('e2e/photo.png');
+  await expect(page.getByTestId('photo-thumb')).toBeVisible();
+}
 export async function synced(page: Page) { await expect(page.getByText('सिंक हो गया').first()).toBeVisible({ timeout: 20_000 }); }
 /** Wait until no record is pending on this device; return the refused ones as "type reason" strings (expect []). */
 export async function settled(page: Page): Promise<string[]> {

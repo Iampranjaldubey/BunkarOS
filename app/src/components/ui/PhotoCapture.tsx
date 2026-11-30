@@ -12,6 +12,8 @@ export interface PhotoCaptureProps {
   label?: string;
   error?: string;
   className?: string;
+  /** Called with true while a picked photo is still being compressed and stored, then false (#11). Disable Save meanwhile. */
+  onBusyChange?: (busy: boolean) => void;
 }
 
 /**
@@ -26,6 +28,7 @@ export function PhotoCapture({
   label,
   error,
   className,
+  onBusyChange,
 }: PhotoCaptureProps) {
   const { t } = useT();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -37,14 +40,14 @@ export function PhotoCapture({
   const pick = () => inputRef.current?.click();
 
   const onFile = async (file: File) => {
-    setBusy(true);
+    setBusy(true); onBusyChange?.(true);
     try {
       const id = await savePhoto(file);
       const url = await photoUrl(id);
       setThumb(url);
       onChange(id);
     } finally {
-      setBusy(false);
+      setBusy(false); onBusyChange?.(false);
     }
   };
 
@@ -74,6 +77,7 @@ export function PhotoCapture({
             <img
               src={thumb}
               alt={t('photo.capture')}
+              data-testid="photo-thumb"
               className="h-20 w-20 rounded-2xl border border-line object-cover"
             />
           )}

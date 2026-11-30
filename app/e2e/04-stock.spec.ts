@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { setupAndLogin } from './fixtures';
+import { setupAndLogin, pickPhoto } from './fixtures';
 
 /** SPEC-M03 AC1..AC3: in 25.000, out 12.500, adjust −0.250 → 12.250; low-stock flag; over-issue blocked. */
 test('item → stock in/out/adjust → ledger → low stock → over-issue blocked', async ({ page }) => {
@@ -17,7 +17,7 @@ test('item → stock in/out/adjust → ledger → low stock → over-issue block
   await page.getByLabel(/भाव/).fill('400');
   await expect(page.getByText(/कुल कीमत: ₹10,000/)).toBeVisible();
   // ₹10,000 > ₹2,000 → photo required
-  await page.locator('input[type=file]').setInputFiles('e2e/photo.png');
+  await pickPhoto(page);
   await page.getByRole('button', { name: 'सेव करें', exact: true }).click();
   await expect(page.getByTestId('item-balance')).toContainText('25.000');
 
@@ -32,7 +32,7 @@ test('item → stock in/out/adjust → ledger → low stock → over-issue block
   await page.getByLabel(/^आइटम/).selectOption({ label: 'Wool red (किलो)' });
   await page.getByLabel(/कितना बदला/).fill('-0.250');
   await page.getByLabel(/^नोट/).fill('monsoon');
-  await page.locator('input[type=file]').setInputFiles('e2e/photo.png'); // wastage always needs a photo
+  await pickPhoto(page); // wastage always needs a photo
   await page.getByRole('button', { name: 'सेव करें', exact: true }).click();
   await expect(page.getByTestId('item-balance')).toContainText('12.250');
   await expect(page.getByText(/आखिर में/)).toBeVisible();

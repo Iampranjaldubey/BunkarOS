@@ -47,6 +47,7 @@ export default function StockMovePage() {
   const [purpose, setPurpose] = useState<StockOutPurpose>('production'); const [workerId, setWorkerId] = useState(''); const [orderId, setOrderId] = useState('');
   const [reason, setReason] = useState<AdjustReason>('wastage'); const [note, setNote] = useState(''); const [day, setDay] = useState(todayIST());
   const [photoId, setPhotoId] = useState<string | undefined>(); const [errors, setErrors] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false); // #11: Save waits for the photo
   const [overrideReason, setOverrideReason] = useState('');
   const item = items.find((i) => i.entityId === itemId);
   const balance = itemId ? stockBalance(recs, itemId) : 0;
@@ -142,9 +143,9 @@ export default function StockMovePage() {
             )}
             <DateField value={day} onChange={setDay} error={errors.day} />
             <Field label={t('common.note')} required={kind === 'adjust'} error={errors.note} className="lg:col-span-2">{({ id, describedBy, invalid }) => <Textarea id={id} rows={2} value={note} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={(e) => setNote(e.target.value)} />}</Field>
-            <div className="lg:col-span-2"><PhotoCapture label={t('common.photo')} required={needPhoto} value={photoId} onChange={setPhotoId} error={errors.photo} /></div>
+            <div className="lg:col-span-2"><PhotoCapture label={t('common.photo')} required={needPhoto} value={photoId} onChange={setPhotoId} onBusyChange={setPhotoBusy} error={errors.photo} /></div>
           </FormGrid>
-          <FormActions><Button type="submit" size="xl" disabled={busy} variant={kind === 'out' ? 'danger' : kind === 'adjust' ? 'primary' : 'success'}>{t('action.save')}</Button></FormActions>
+          <FormActions><Button type="submit" size="xl" disabled={busy || photoBusy} variant={kind === 'out' ? 'danger' : kind === 'adjust' ? 'primary' : 'success'}>{t('action.save')}</Button></FormActions>
         </form>
       </Card>
     </FormWithContext>

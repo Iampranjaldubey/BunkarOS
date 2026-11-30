@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupAndLogin, istPrevMonth, attRow, attList, markRadio, setSalary, setOvertime } from './fixtures';
+import { setupAndLogin, istPrevMonth, attRow, attList, markRadio, setSalary, setOvertime, pickPhoto } from './fixtures';
 
 /**
  * SPEC-M02 AC1 on the real screens: ₹12,000, 2 absent, 1 half, 3h OT @ ₹58, ₹1,000 advance → paid ₹10,020.
@@ -58,7 +58,7 @@ test('advance → attendance → wage sheet → pay → slip → lock month', as
   await expect(page.getByTestId('wage-paid')).toHaveText('₹10,020');
   await expect(page.getByText(/ग़ैरहाज़िरी \(2 दिन\)/).first()).toBeVisible();
   // > ₹2,000 → photo required (D8): attach one, then confirm.
-  await page.locator('input[type=file]').setInputFiles('e2e/photo.png');
+  await pickPhoto(page);
   await expect(page.getByRole('button', { name: /दोबारा लें/ })).toBeVisible();
   await page.getByRole('button', { name: /भुगतान पक्का करें/ }).click();
   await expect(page.getByText(/को दिया/)).toBeVisible();

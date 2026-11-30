@@ -74,7 +74,7 @@ describe('landing copy: all three languages', () => {
     expect(en['land.faq.q5.a']).toMatch(/GST/);
   });
 
-  it('is honest that bags is not yet running with a partner and that prices are not published', () => {
+  it('states the bags partner and that prices are not published', () => {
     expect(en['land.ind.bags.badge']).toMatch(/partner/i);
     expect(en['land.faq.q7.a']).toMatch(/not published/i);
   });

@@ -78,7 +78,7 @@ export default {
   'land.ind.carpet.badge': 'तैयार',
   'land.ind.carpet.d': 'तैयार कालीनों का कैटलॉग, फ़ोटो, डिज़ाइन और साइज़ के साथ। बुनकर और फ़िनिशर जैसे काम।',
   'land.ind.bags.t': 'बैग',
-  'land.ind.bags.badge': 'पैक तैयार, पार्टनर की तलाश',
+  'land.ind.bags.badge': 'तैयार, पार्टनर के साथ',
   'land.ind.bags.d': 'बैग के शब्द, काम, सामान और सेंटीमीटर में साइज़।',
   'land.ind.more.t': 'आपका धंधा',
   'land.ind.more.badge': 'अगला, पार्टनर के साथ',

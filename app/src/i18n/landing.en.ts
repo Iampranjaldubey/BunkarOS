@@ -79,7 +79,7 @@ export default {
   'land.ind.carpet.badge': 'Built',
   'land.ind.carpet.d': 'A catalogue of finished carpets with photos, design and size. Jobs such as weaver and finisher.',
   'land.ind.bags.t': 'Bags',
-  'land.ind.bags.badge': 'Pack built, looking for a partner',
+  'land.ind.bags.badge': 'Built, with a partner',
   'land.ind.bags.d': 'Bag words, jobs, materials and sizes in centimetres.',
   'land.ind.more.t': 'Your trade',
   'land.ind.more.badge': 'Next, with partners',

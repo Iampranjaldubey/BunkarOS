@@ -252,7 +252,7 @@ Terms:
   - The front page opens in English, with Hindi and Hinglish in the switch. The app stays Hindi-first; the front page never saves a language.
   - No testimonials, logos, counters or prices. "Request a demo" opens WhatsApp `918604550510` with a prefilled message.
   - Openly licensed photos (CC0, CC BY, CC BY-SA) illustrate the trades, credited in the footer, with a note that they are not 1ERP customers.
-  - Bags is described as "Pack built, looking for a partner" until a partner confirms in writing.
+  - Bags is described as "Built, with a partner" (owner 2026-11-30: the bags design partner is confirmed). Until then it said "Pack built, looking for a partner".
 - **Notes:**
   - Offline data is stored per address, not per path, so moving the app home to `/home` loses nothing on phones. Installed apps with the old `start_url: '/'` still open the app (the installed-app check).
   - product.md §8.9 still says the founders' admin shows workers, wages and stock. Since SPEC-M18 it shows usage only (README, `server/routes.mjs`); the landing FAQ follows the code. Update product.md when convenient.

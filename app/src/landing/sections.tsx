@@ -63,7 +63,7 @@ export function Works() {
 }
 
 const INDUSTRIES: { id: 'carpet' | 'bags' | 'more'; tone: 'received' | 'warn' | 'neutral'; photo: PhotoId }[] = [
-  { id: 'carpet', tone: 'received', photo: 'loomWide' }, { id: 'bags', tone: 'warn', photo: 'bagWorkshop' }, { id: 'more', tone: 'neutral', photo: 'woodWorkshop' },
+  { id: 'carpet', tone: 'received', photo: 'loomWide' }, { id: 'bags', tone: 'received', photo: 'bagWorkshop' }, { id: 'more', tone: 'neutral', photo: 'woodWorkshop' },
 ];
 
 export function Industries() {

@@ -69,3 +69,25 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 39 | M18 | Industry packs: carpet = today; bags v0 (words, job titles, materials, sizes, drawn bag, stitch line) | DONE | e2e 14 AC7 (bag words, jobs, cm, drawn bag, stitch line); e2e 15 bags sweep: no carpet word on 18 routes × 3 languages |
 | 40 | M18 | Founders' console: organisations, new organisation, modules, people, changes, packs | DONE | e2e 14 AC7 (3-step wizard), e2e 08 usage only; e2e 15 console sweep (overflow, 44/48 px) |
 | 41 | M18 | Tests: server AC1–AC6, e2e AC7–AC10 (fixtures, 08 admin, new 14-platform, 15-platform-sweep), seed script, README | DONE | server 46/46; seed carpet + bags 56 accepted / 0 rejected each; README updated |
+
+## Round 6 — Public landing page (SPEC-M19, D-008; approved 2026-11-29; built 2026-11-30 on branch `landing-page`)
+| # | Spec | Deliverable | Status | Evidence |
+|---|---|---|---|---|
+| 42 | M19 | Route change: landing at `/`, app home at `/home` (nav, side menu, bottom bar, login redirect, usage record, PWA start_url); English default on the landing page only | DONE | e2e 24: logged-in and installed devices go to /home; Hindi in the app after leaving the front page; fixtures expect /home |
+| 43 | M19 | Copy in three languages with rules enforced by a test | DONE | vitest landing.copy.test 10/10 |
+| 44 | M19 | Sections, demo screens with "Demo data" badges, photos with credits; owner picked hero B, modules A, month A, roles B, CTA A from local versions | DONE | e2e 24 (11 tests): layout at 320 to 1920 px, light and dark, three languages; photos load and are credited |
+| 45 | M19 | Independent review findings fixed: app language after leaving, bags badge, focus ring on indigo, Hinglish wording, slip figures, softer research claim, Home and End keys | DONE | e2e 24 11/11; review report 2026-11-30 |
+| 46 | M19 | Hindi and Hinglish proofreading by a person | TODO | strings in app/src/i18n/landing.hi.ts and landing.hin.ts |
+| 47 | M19 | Pull request into main | IN PROGRESS | owner yes to open 2026-11-30; merge needs green CI and the owner's yes (deploys the demo) |
+| 48 | M20? | Proposed: home page for every manufacturing unit, industry chooser before login, industry-themed login (reverses 5a33117) | PROPOSED | plan shown 2026-11-30; needs spec and approval |
+
+## Round 7 — PR-only rule for main (owner 2026-11-30, AGENTS.md rules g and h)
+| # | Spec | Deliverable | Status | Evidence |
+|---|---|---|---|---|
+| 49 | — | Rules g and h in AGENTS.md | DONE | PR #5 |
+| 50 | — | CI workflow: app, server, e2e on every PR | DONE | PR #5; CI green on PR #6 (run 46326178300: app, server, e2e 54/54) |
+| 51 | — | Issues raised: #2 (14-platform stitch line), #3 (README deploy steps), #4 (stale status notes, product.md §8.9), #7 (save not awaited), #8 (pause before sync) | DONE | GitHub issues |
+| 52 | — | Fixes for #2, #7, #8 in PR #6, merged into `ci/add-workflow` | DONE | PR #6 merged (eef2b8c) |
+| 53 | — | Merge PR #5 into main when green | DONE | owner yes 2026-11-30; merged as d92cda1; #2, #7, #8 closed; demo /api/health ok |
+| 54 | — | Protect main: PR required (0 approvals), app/server/e2e required and up to date, admins included, no force-push or deletion | DONE | owner yes 2026-11-30; GitHub API read-back |
+| 55 | — | Open #3 and #4 for any collaborator | OPEN | GitHub issues |

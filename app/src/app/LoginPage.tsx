@@ -44,7 +44,7 @@ export default function LoginPage() {
     const meta = await getUnitMeta();
     if (!meta) return;
     const result = await loginWithPin(picked, fullPin, meta.unitId);
-    if (result.ok) { await refreshUnit(); navigate('/', { replace: true }); return; }
+    if (result.ok) { await refreshUnit(); navigate('/home', { replace: true }); return; }
     const left = lockoutSecondsLeft();
     setLockLeft(left);
     setError(left > 0 ? t('login.lockedOut', { s: left })

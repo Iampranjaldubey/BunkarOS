@@ -59,7 +59,7 @@ export async function setupAndLogin(page: Page, o: { unit: string; name: string;
 export async function loginAs(page: Page, name: string, pin: string) {
   await page.getByRole('button', { name }).click();
   for (const d of pin) await page.getByRole('button', { name: d, exact: true }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/home$/);
 }
 
 /** Log out: side menu on desktop, the "More" page on phones. */

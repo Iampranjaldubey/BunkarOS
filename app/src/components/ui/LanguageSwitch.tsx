@@ -14,7 +14,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
         style={{ transform: `translateX(${idx * 100}%)` }} />
       {LANGS.map((l) => (
         <button key={l} type="button" role="radio" aria-checked={lang === l} aria-label={LANG_LABEL[l]} onClick={() => setLang(l)}
-          className={cn('relative min-h-12 min-w-12 rounded-lg px-2 text-sm font-medium transition-colors md:min-w-0 md:px-3 lg:min-h-11',
+          className={cn('relative min-h-12 min-w-12 rounded-lg px-2 text-sm font-medium transition-colors md:min-w-0 md:px-3 lg:min-h-11 lg:min-w-11',
             'focus-visible:outline focus-visible:outline-3 focus-visible:outline-accent-ink',
             lang === l ? 'text-ink' : 'text-muted hover:text-ink')}>
           <span className="md:hidden">{SHORT[l]}</span><span className="hidden md:inline">{LANG_LABEL[l]}</span>

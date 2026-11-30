@@ -42,7 +42,7 @@ export function AppLayout() {
   // D13: owner opens of the home and log screens are evidence for the pilot.
   useEffect(() => {
     if (role !== 'owner') return;
-    if (location.pathname === '/' || location.pathname === '/log') {
+    if (location.pathname === '/home' || location.pathname === '/log') {
       void addRecord<UsageP>('usage', { screen: location.pathname }).catch(() => undefined);
     }
   }, [location.pathname, role]);

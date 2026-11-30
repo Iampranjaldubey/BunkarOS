@@ -23,7 +23,7 @@ function NavRow({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const label = t(item.labelKey);
   return (
     <li>
-      <NavLink to={item.to} end={item.to === '/'} title={collapsed ? label : undefined}
+      <NavLink to={item.to} end={item.to === '/home'} title={collapsed ? label : undefined}
         className={({ isActive }) => cn(
           'relative flex min-h-11 items-center gap-3 rounded-xl py-2 text-base transition-colors',
           collapsed ? 'justify-center px-0' : 'px-3',

@@ -15,6 +15,16 @@ const BANNED = /\b(robust|leverage|synergy|seamless|cutting-edge|innovative|revo
 // Never name a competitor, never claim exclusivity, never name a customer or partner.
 const DENY = /(modern\s*tek|moderntek|pagarbook|staffbee|salarybox|hisab\s*pagar|tally|zoho|busy\s+accounting|only on 1erp|no rival|no other app|best in (class|the))/i;
 
+// Price, savings and customer claims. "Rs" counts only as its own word, so "orders. 1ERP" is not a rupee amount (#14).
+const CLAIM = /(₹|\brs\.?\s?\d|rupee|% |percent|sav(e|es|ing|ings) (time|money|up)|savings|customers? (use|trust)|happy client|award|years of experience|trusted by)/i;
+
+describe('the claim pattern', () => {
+  it('catches rupee amounts written as Rs, and not words that end in rs', () => {
+    for (const t of ['Rs 500 a month', 'Rs.500', 'rs 1,500', '₹999']) expect(t).toMatch(CLAIM);
+    for (const t of ['buyer orders. 1ERP keeps', 'workers 2 days', 'Hours 8']) expect(t).not.toMatch(CLAIM);
+  });
+});
+
 describe('landing copy: all three languages', () => {
   it('has the same keys in English, Hindi and Hinglish', () => {
     expect(Object.keys(hi).sort()).toEqual([...KEYS].sort());
@@ -61,7 +71,7 @@ describe('landing copy: all three languages', () => {
   });
 
   it('makes no claim about prices, savings, customers or awards', () => {
-    const claim = /(₹|rs\.?\s?\d|rupee|% |percent|sav(e|es|ing|ings) (time|money|up)|savings|customers? (use|trust)|happy client|award|years of experience|trusted by)/i;
+    const claim = CLAIM;
     for (const [lang, dict] of Object.entries(LANGS)) {
       for (const [k, v] of Object.entries(dict)) {
         if (lang === 'en') expect(v, `${lang} ${k}`).not.toMatch(claim);

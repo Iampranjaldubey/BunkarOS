@@ -363,3 +363,9 @@
 - Why: owner, 2026-12-01.
 - Evidence: `https://1erp.solutions/` 200 and `/api/health` ok; `http://` and `www.` 301 to `https://1erp.solutions/`; certificate CN=1erp.solutions, Google Trust Services, valid to 2027-02-28; live page in a browser shows the new landing page and all photos, no page errors; the old onrender.com address still returns 200.
 - Next: phones that used the old address sync there once and join again on 1erp.solutions; keep the old address until they have.
+
+## 2026-12-01 12:25 IST — README rewritten (#19)
+- What: raised #19 (README read like internal notes). Rewrote `README.md` on `docs/19-readme`: opens with what 1ERP is and the live address, CI badge, a landing screenshot (`docs/screenshots/landing-1440.jpg`, taken from https://1erp.solutions), a table of what it does, how it works, stack, run, tests, deploy, contributing. Dropped "formerly Bunkar", the Sitare/Group 34 line and the carpet-only wording. Set the GitHub About text and website.
+- Why: owner, 2026-12-01 ("the readme is looking so unprofessional").
+- Evidence: every npm script, file link and version in the README checked against `app/package.json`, `server/package.json`, `server/db.mjs` and the docs folder. No customers, testimonials or prices claimed.
+- Next: merge when CI is green and the owner says yes.

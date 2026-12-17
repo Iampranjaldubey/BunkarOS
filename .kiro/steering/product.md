@@ -1,7 +1,7 @@
-# CarpetOps: complete product brief
+# 1ERP: complete product brief
 
 ## Product direction [Decided by owner 2026-11-01]
-**A digital register for carpet units.** It records attendance, workers, wages, orders and inventory, including a catalogue of finished carpets.
+**A digital register for small manufacturing units.** It records attendance, workers, wages, orders and inventory, including a catalogue of finished goods. Carpet units in the Bhadohi belt came first; bag making is the second industry (P-001). Each industry gets its own words, jobs, sizes and look through an industry pack; the rules and data are the same for every unit.
 
 - **The owner sees and edits everything.**
 - **What the owner hides from operators is removed by the server**, never only hidden on screen. Changing what is hidden forces operator devices to resync.
@@ -34,12 +34,14 @@ Precedence for facts about the existing system: the code, tests, database constr
 ---
 
 ## 1. One-line summary
-A Hindi-first, offline-capable app that lets small and mid-sized carpet manufacturing units in the Bhadohi region run attendance, monthly wages, advances, raw material stock, finished carpets and buyer orders in one place, replacing paper registers and Excel. Modules: workers and attendance, wages and advances, inventory management (raw materials), a finished carpet catalogue, buyers and orders, plus a home dashboard, monthly report and entry log.
+A Hindi-first, offline-capable app that lets small and mid-sized manufacturing units (first carpet units in the Bhadohi region, then bag makers) run attendance, monthly wages, advances, raw material stock, finished carpets and buyer orders in one place, replacing paper registers and Excel. Modules: workers and attendance, wages and advances, inventory management (raw materials), a finished carpet catalogue, buyers and orders, plus a home dashboard, monthly report and entry log.
 
-Name: **CarpetOps** is the working name. Parts of the code use "Bunkar" (for example the BUNKAR_SECRET variable). [Open] Pick one name before partners and faculty see the product, and use it everywhere.
+Name: **1ERP** [Decided by owner 2026-11-29, SPEC-M19], live at https://1erp.solutions. Parts of the code still use the old name "Bunkar" (for example the BUNKAR_SECRET variable and the `bunkar_app` database role); renaming them is not planned.
+
+Industries [Decided by owner 2026-11-06 and 2026-11-30, P-001, SPEC-M18, SPEC-M20]: one platform, many organisations. The founders create each organisation with an industry and its modules. Built: carpet and bags (bags starts with all six modules on). The public home page speaks to any manufacturing unit and names no other trade. [Open] bag pay models and the bag partner's feature list.
 
 ## 2. The problem and the customer
-- **Customer:** an independent carpet manufacturing business (a "unit") in the Bhadohi, Gopiganj and Aurai belt. The paying buyer is the owner. Daily users are the owner and the munshi (supervisor).
+- **Customer:** an independent manufacturing business (a "unit"). First: carpet units in the Bhadohi, Gopiganj and Aurai belt; second: a bag maker. The paying buyer is the owner. Daily users are the owner and the munshi (supervisor).
 - **Evidence from Phase 1:** 40 documented business conversations (35 carpet businesses, plus 5 from earlier exploration of milk-collection and taxi segments). Every conversation showed the same pattern: attendance, wages, stock and buyer orders are tracked on paper or Excel, with no software in use. Several staff asked to see a working product.
 - **Core pains:** wage calculation errors and disputes, untracked advances (peshgi), no live view of raw material stock, orders and delivery status held in memory or notebooks, no history of who changed what.
 - **Partner practice we know [Confirmed]:** wages are paid monthly; units have a mix of daily-wage and piece-rate workers; overtime is not used; Sundays and holidays are paid; they track wool, cotton or jute yarn, dye, other raw materials and finished carpets; order stages are New, In production, Finished, Delivered; wages are handed out in mixed ways (printed sheet, WhatsApp, cash with signature); both Hindi and English matter equally.
@@ -80,20 +82,21 @@ Name: **CarpetOps** is the working name. Parts of the code use "Bunkar" (for exa
 9. **Rules are settings.** A rule that differs between units is an owner setting with a sensible default.
 
 ## 7. Architecture (as built)
-- **App:** offline-first PWA in React and TypeScript (about 8,000 lines in app/src, excluding tests). Desktop-first layout from 1024 px: collapsible side menu with quick entry and logout, real tables, keyboard attendance; bottom bar on phones. Languages: Hindi (default), Hinglish, English. Light, dark or automatic theme, both checked for AA contrast.
-- **Server:** small Node service (about 950 lines in server/, including the demo seed script) plus Postgres.
+- **App:** offline-first PWA in React and TypeScript (about 13,400 lines in app/src, excluding tests, 2026-12-17). Public landing page at `/`, app home at `/home`. Desktop-first layout from 1024 px: collapsible side menu with quick entry and logout, real tables, keyboard attendance; bottom bar on phones. Languages: Hindi (default), Hinglish, English. Light, dark or automatic theme, both checked for AA contrast.
+- **Server:** small Node service (about 1,700 lines in server/, including the demo seed script) plus Postgres (Neon). Every unit request runs under row-level security as the limited role `bunkar_app`.
 - **Auth model:** a unit (shop) has a unit key (stored as a scrypt hash) and a 6-digit shop code. Users log in with a 4-digit PIN. Tokens last 365 days. Staff and owner tokens are issued by the server, which checks the PIN when online; offline, a phone accepts only users who logged in on it before. PIN hashes never leave the server, and photos need a user login. Worker pages use revocable links or shop code plus worker code.
-- **Data model:** a few physical tables (units, records, photos, worker_links, meta). Almost all business data is JSON in the append-only `records` table. Nothing is updated or deleted. An edit creates a new version. A correction is a `reversal` record pointing at the old one. `seq` is the sync cursor.
+- **Data model:** a few physical tables (units, records, photos, worker_links, invites, platform_events, meta). The units table also holds the organisation's industry, modules and status, which only the founders change. Almost all business data is JSON in the append-only `records` table. Nothing is updated or deleted. An edit creates a new version. A correction is a `reversal` record pointing at the old one. `seq` is the sync cursor.
 - **Record envelope:** id (generated on the phone), type, unitId, payload, by, role, device, at (UTC), day (business day in IST, can be backdated), sync state (pending, synced, rejected), serverSeq, rejectReason, photoIds, replaces.
 - **Money and quantities:** money in whole paise, quantities in whole thousandths (grams for kg). No decimals, no rounding drift.
 - **Server rules (server/rules.mjs):** author must match the token's user; only the owner writes setting, user and period_lock; staff limits; records dated in a locked month are refused; one payment per worker per month; the server re-checks wage arithmetic; field validation; pushing the same record id twice is accepted without storing twice.
-- **API:** health, create unit, auth token, sync (push and pull, 500 per page), unit info, photos, worker links, public worker page endpoints (rate-limited), admin login and read-only admin views.
-- **Tests on record (2026-11-01, branch desktop-first):** server 26 of 26, Vitest 33 passed, Playwright 27 passed (functional specs run on a phone and a desktop screen). Typecheck and build pass; lint has 0 errors and 53 warnings. Full audit: docs/audit.md.
+- **API:** health, unit check (new units only by invite), auth token, sync (push and pull, 500 per page), unit info, photos, worker links, public worker page endpoints (rate-limited), owner invites (lookup and claim, rate-limited), and the founders' API (login, organisations, invites, modules, status, usage, changes log).
+- **Tests on record (2026-12-17, main):** server 52 of 52, Vitest 98 of 98, typecheck 0 errors, lint 0 errors and 57 warnings. Playwright runs in CI on every pull request (green on main, 2026-12-01). CI jobs app, server and e2e must pass before a merge. Full audit (2026-11-01): docs/audit.md.
+- Full technical description: docs/ARCHITECTURE.md.
 
 ## 8. Features and rules by module
 
 ### 8.1 Setup and login
-- Owner creates a unit (shop name, own name, 4-digit PIN). Another phone joins with the unit code and key from Settings. PIN keypad login. Explicit log out. Status: **Built**.
+- Invite only, no public sign-up. The founders create the organisation and send the owner an invite link or 8-character code (valid 7 days). The owner opens it, checks the business name and sets a 4-digit PIN. Another phone joins with the unit code and key from Settings. PIN keypad login. Explicit log out. Setup and login show the unit's industry look. Status: **Built** (SPEC-M18, SPEC-M20).
 
 ### 8.2 Workers and attendance
 - Worker record: name, phone, job (weaver, finisher, helper, other), pay type (monthly, daily, per piece) with rate, overtime rate, joining date, photo, active flag, 4-digit worker code. **Built**.
@@ -224,9 +227,9 @@ Called "stock" in the app and in the code (item, stock_in, stock_out, stock_adju
 1. Paid Sundays and holidays for daily workers, as the owner setting "Off-day policy" (section 8.3, decided D-002).
 2. Owner setting "Overtime enabled", default off; hide overtime when off; default overtime rate zero (section 8.2, decided D-001).
 3. Printed A4 wage slip built from the owner setting "Slip sections", default = the decided content with a signature line (section 8.4, decided D-003).
-4. Rerun all tests (server, Vitest, Playwright) on the deploy machine.
-5. Deploy with HTTPS, backups and the environment variables set, then test on a real phone and a real PC.
-6. Demo unit with fake data for faculty.
+4. (Done: CI runs server, Vitest and Playwright on every pull request.)
+5. Deployed on Render with HTTPS at https://1erp.solutions (database on Neon). Still open: automatic backups and a tested restore (backups are manual, docs/deploy.md), paid plans before charging customers, and a test on a real phone and a real PC.
+6. Demo unit with fake data: the seed script makes a carpet or bags demo unit (README). Still open: a demo unit kept on the live site for faculty.
 
 **P1**
 7. (Done 2026-11-01: PIN hashes stay on the server, photos need a login.) Remaining hardening found in docs/audit.md §16: photo ids must not be overwritten, staff same-day undo must use the server's date, and stock balances must be checked on the server.
@@ -256,13 +259,13 @@ These came from early research and have not been confirmed by partners. Do not b
 
 ## 12. Deployment and operations
 - Not a static site. It needs a Node service, Postgres and HTTPS (required for the PWA and service worker). The app can be served by the Node service or hosted separately with CORS configured.
-- Environment variables include BUNKAR_SECRET (set it explicitly), ADMIN_KEYS and the database connection setting. Document the full list in docs/DEPLOY.md.
-- Lovable is no longer used. GitHub is the source of truth. There is no automatic migration on push; migrations are applied by a human.
+- Environment variables include BUNKAR_SECRET (set it explicitly), ADMIN_KEYS and the database connection setting. The full list is in README and docs/deploy.md.
+- Lovable is no longer used. GitHub is the source of truth. Every merge into `main` redeploys the site, and nothing reaches `main` except a pull request with green CI (AGENTS.md rules g and h). The server adds missing tables and columns at every start; whether that stays or becomes a separate migration step is open (docs/decisions.md DM-001).
 - Before real partner data: automatic Postgres backups and a tested restore. Photos are stored in the database (BYTEA), so watch database size.
-- Free hosting tiers may sleep or expire; use a paid database tier once partners enter real data.
+- Hosting is on free tiers today: Render sleeps after 15 idle minutes and Neon keeps only 6 hours of restore history. Use paid plans once partners enter real data and before charging anyone.
 
 ## 13. Roadmap
-- **Now (end of October 2026):** finish P0, deploy, onboard 3 independent design partners, collect written confirmations and usage evidence, start the feedback log, run one documented pricing conversation, prepare the features document and the Phase 2 post-mortem.
+- **Phase 2 (due end of October 2026):** finish P0, deploy, onboard 3 independent design partners, collect written confirmations and usage evidence, start the feedback log, run one documented pricing conversation, prepare the features document and the Phase 2 post-mortem. Deploy is done; the partner evidence is not recorded in this repository.
 - **November to December:** stabilise from partner feedback, P1 items, set up a business bank account, GST registration and a simple recurring billing agreement, start conversion conversations.
 - **January:** faculty review (near-miss assessment for teams without a contract). Aim for signed LOIs or active pricing negotiations with three or more businesses.
 - **February to March:** final conversion window. A signed recurring contract still active 30 days after signing, before 31 March 2027.

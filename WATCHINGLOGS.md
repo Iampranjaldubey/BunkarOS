@@ -369,3 +369,9 @@
 - Why: owner, 2026-12-01 ("the readme is looking so unprofessional").
 - Evidence: every npm script, file link and version in the README checked against `app/package.json`, `server/package.json`, `server/db.mjs` and the docs folder. No customers, testimonials or prices claimed.
 - Next: merge when CI is green and the owner says yes.
+
+## 2026-12-17 21:40 IST — Architecture doc and product brief match the code (#21)
+- What: raised #21 (docs/ARCHITECTURE.md and .kiro/steering/product.md described early November). On `docs/21-architecture-brief`: ARCHITECTURE.md now covers the landing page, invite-only setup, industry packs, the founders' console (usage only), the units organisation columns, invites, platform_events, row-level security and the `bunkar_app` role, the new API routes, the `org_paused` and `module_off` rejections, Mukta and Eczar fonts, Neon and branch `main`. The brief now says 1ERP and a platform for manufacturing units (carpet, then bags), invite-only setup, current code size and tests, P0 items 4 to 6 with what is still open, deploy notes and DM-001. SPECS.md SPEC-M20 status and the P-001 brief note in decisions.md updated.
+- Why: owner, 2026-12-17, after the project review.
+- Evidence: every claim checked against server/routes.mjs, server/db.mjs, server/industries.mjs, app/src/main.tsx, app/src/landing/LandingRoute.tsx, app/vite.config.ts, app/playwright.config.ts, render.yaml. Line counts 13,392 (app/src, no tests) and 1,733 (server/*.mjs). Vitest 98/98, server 52/52, typecheck 0, lint 0 errors and 57 warnings, run today on main. Docs only, no code.
+- Next: owner checks the brief wording; commit, push and PR on the owner's yes. Not changed here: the comment at server/routes.mjs:116 still says the admin API is read-only (code).

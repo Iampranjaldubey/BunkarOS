@@ -39,7 +39,7 @@ Terms:
 - **Answers to `docs/platform-exploration.md` §9 (owner 2026-11-06):** database-level isolation now; paused = can log in and read, can't add entries; invite-only creation, existing units keep working; founders' console in English; bags signature = running-stitch line plus a drawn bag; build the platform base now (SPEC-M18).
 - **Founders' data view (owner 2026-11-06):** usage only. The business data views of SPEC-M09 are removed.
 - **Open:** bag pay models; the partner's feature list.
-- **Brief:** `.kiro/steering/product.md` still describes carpet only. Update it once SPEC-M18 is approved.
+- **Brief:** `.kiro/steering/product.md` updated for the platform, the 1ERP name and invite-only setup (2026-12-17, #21).
 
 ## Unit settings
 

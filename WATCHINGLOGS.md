@@ -375,3 +375,8 @@
 - Why: owner, 2026-12-17, after the project review.
 - Evidence: every claim checked against server/routes.mjs, server/db.mjs, server/industries.mjs, app/src/main.tsx, app/src/landing/LandingRoute.tsx, app/vite.config.ts, app/playwright.config.ts, render.yaml. Line counts 13,392 (app/src, no tests) and 1,733 (server/*.mjs). Vitest 98/98, server 52/52, typecheck 0, lint 0 errors and 57 warnings, run today on main. Docs only, no code.
 - Next: owner checks the brief wording; commit, push and PR on the owner's yes. Not changed here: the comment at server/routes.mjs:116 still says the admin API is read-only (code).
+
+## 2026-12-18 00:45 IST — #22 merged
+- What: merged PR #22 (architecture doc and product brief) on the owner's yes; #21 closed.
+- Evidence: PR checks app, server, e2e pass (run 50096135922); merge commit 2bee565; https://1erp.solutions/api/health ok and `/` 200 after the redeploy.
+- Next: TASKS row 62 DONE via this PR.

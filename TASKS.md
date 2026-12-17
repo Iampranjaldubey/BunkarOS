@@ -106,4 +106,4 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 ## Round 9 — Docs match the code (#21, owner 2026-12-17)
 | # | Spec | Deliverable | Status | Evidence |
 |---|---|---|---|---|
-| 62 | — | docs/ARCHITECTURE.md and the product brief updated for M18 to M20; SPEC-M20 status | DOING | branch `docs/21-architecture-brief`; claims checked against the code (WATCHINGLOGS 2026-12-17) |
+| 62 | — | docs/ARCHITECTURE.md and the product brief updated for M18 to M20; SPEC-M20 status | DONE | PR #22, CI green (run 50096135922), merged as 2bee565; #21 closed |

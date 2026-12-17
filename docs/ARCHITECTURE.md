@@ -1,7 +1,8 @@
-# Bunkar MVP — Architecture
+# 1ERP — Architecture
 
 How the app is built, what it stores and which rules the server enforces. Decisions and acceptance
-criteria live in `SPECS.md`; this file describes the code as it is (branch `desktop-first`, 2026-11-01).
+criteria live in `SPECS.md`; this file describes the code on `main` as it is (2026-12-17). The code still uses the old project name, Bunkar,
+in identifiers such as `BUNKAR_SECRET`, the `bunkar_app` role and the `bunkar.*` storage keys.
 
 ## 1. Shape of the system
 
@@ -11,9 +12,11 @@ criteria live in `SPECS.md`; this file describes the code as it is (branch `desk
  │ React screens                │ ◀────────────────▶ │ routes.mjs (node:http)│ ────▶ │ units         │
  │ domain/* (pure projections)  │   PUT/GET photos    │ rules.mjs (validation)│       │ records (JSONB│
  │ Dexie: records/photos/meta   │                     │ token.mjs (HMAC, PIN) │       │ photos (bytea)│
- │ sync/client.ts (push + pull) │                     │ static.mjs (app/dist) │       │ worker_links  │
- │ service worker (offline)     │                     └──────────────────────┘       │ meta          │
- └──────────────────────────────┘                                                     └───────────────┘
+ │ sync/client.ts (push + pull) │                     │ catalogue.mjs         │       │ worker_links  │
+ │ service worker (offline)     │                     │ industries.mjs        │       │ invites       │
+ └──────────────────────────────┘                     │ static.mjs (app/dist) │       │ platform_events│
+                                                      └──────────────────────┘       │ meta          │
+                                                                                     └───────────────┘
 ```
 
 - **Offline first.** Every entry is written to IndexedDB on the device first (`addRecord`, `sync: 'pending'`).
@@ -25,27 +28,31 @@ criteria live in `SPECS.md`; this file describes the code as it is (branch `desk
 - **Units.** Money in integer paise. Quantities in integer thousandths of the item's unit (grams for kg,
   pcs × 1000). Days are `YYYY-MM-DD` in Asia/Kolkata.
 
-Code size: about 7 500 lines in `app/src` (excluding tests) and 950 in `server/`.
+- **Platform.** One server hosts many organisations (units). Each has an industry (carpet or bags), a set of
+  modules and a status, all owned by the founders. Every unit request runs under Postgres row-level security (§5).
+
+Code size: about 13 400 lines in `app/src` (excluding tests) and 1 700 in `server/` (2026-12-17).
 
 ## 2. Features
 
 | Area | Screens | What it does |
 |---|---|---|
-| Setup & login | `/setup`, `/login` | Create a unit (shop name, owner, 4-digit PIN) or join with unit code + key. Pick a name, enter PIN. Logins last 365 days. Hindi / Hinglish / English on every screen; light / dark / auto theme. |
-| Roles | — | Owner: everything. Staff (munshi): daily entries; cannot change settings, users, pay rates, lock a month, export, or reverse other people's records (own records of the same day only). |
+| Landing page (SPEC-M19, M20) | `/` | Public 1ERP front page for any manufacturing unit, English by default with Hindi and Hinglish. "Log in" opens an industry chooser on a new device and `/login` on a joined one. A logged-in device or an installed app goes straight to `/home`. |
+| Setup & login | `/setup`, `/join/:token`, `/login` | The owner joins an organisation the founders created, with the invite link (`/join/:token`) or the 8-character code typed on `/setup`, and sets a 4-digit PIN. Another phone joins with unit code + key. Pick a name, enter PIN. Logins last 365 days. Setup and login use the industry's look (unit > invite > chooser > neutral, SPEC-M20). Hindi / Hinglish / English on every screen; light / dark / auto theme. |
+| Roles | — | Owner: everything, including wage overrides (SPEC-M14). Operator (`staff`, munshi): what the owner's toggles allow (SPEC-M13): add entries, edit past entries, see prices, export. Never settings, users, pay rates, month lock or overrides. Without "edit past entries", own records of the same server day only. |
 | Workers | `/workers`, `/workers/new`, `/workers/:id` | Name, phone, job, pay type (monthly / daily / per piece) with rate, OT rate per hour, joining date, photo, 4-digit worker code. Detail: month grid P/H/A/OT, advances, last payment, balance, worker-page link. |
-| Attendance | `/attendance` | One screen for all active workers: Present / Half / Absent, OT ± 0.5 h, "all present", piece entries. Re-marking a day reverses the old mark. Shows "छुट्टी" or "रविवार" when the day is off. Locked months refuse marks. |
+| Attendance | `/attendance` | One screen for all active workers: Present / Half / Absent, OT ± 0.5 h (only while the owner has overtime on), "all present", piece entries. Re-marking a day reverses the old mark. Shows "छुट्टी" or "रविवार" when the day is off. Locked months refuse marks. |
 | Advances | `/advances/new` | Cash or UPI, any unlocked day, photo above the owner's limit. |
-| Wages | `/wages`, `/wages/:month/:workerId` | Month sheet with totals. Pay screen: line-by-line breakdown, deduction lines, advance recovery, ₹1 rounding, payment mode, photo above the limit, WhatsApp slip after preview, print. Owner locks / unlocks a month. |
+| Wages | `/wages`, `/wages/:month/:workerId` | Month sheet with totals. Pay screen: line-by-line breakdown, deduction lines, advance recovery, ₹1 rounding, owner override of any line with a reason before payment (SPEC-M14), payment mode, photo above the limit, A4 slip from the owner's slip sections, WhatsApp slip after preview. A paid month is shown from the stored payment (SPEC-M16). Owner locks / unlocks a month. |
 | Stock | `/stock`, `/stock/new`, `/stock/:id`, `/stock/move/in|out|adjust` | Raw items (kg / pcs / litre / metre) and finished carpets, low-stock level, in / out / adjust with reason, month ledger. Going below zero is blocked (owner may override). |
 | Orders | `/orders`, `/orders/new`, `/orders/:id`, `/buyers` | Buyer, design, size, quantity, due date, price. Status New → In production → Finished → Delivered; partial deliveries (optionally from finished stock); overdue and due-soon flags; notes; WhatsApp status after preview. |
 | Catalogue (SPEC-M15) | `/catalogue`, `/catalogue/new`, `/catalogue/:id`, `/catalogue/:id/edit` | Finished carpets with up to 4 photos (JPEG ≤ 1280 px, ≤ 300 KB), design, size (length × width in ft / m / cm), a quantity or a unique piece tag, material notes, cost and selling price (hidden from operators while "see prices" is off), notes. Grid with search and filters (design, size, status, price). Reserve for an order, release with a reason, deliver (reservation first), sold directly or written off with a date and a note, undo with a reason. The order page reserves and delivers from the catalogue. Old finished items stay as "पुराना" (legacy, DM-004); the item form makes raw materials only. |
-| Home | `/` | Today's attendance, wages due, advances outstanding, low stock, orders due / overdue, today's entries by user. Each tile opens its records. |
+| Home | `/home` | Today's attendance, wages due, advances outstanding, low stock, orders due / overdue, today's entries by user. Each tile opens its records. |
 | Month report | `/month` | Attendance grid, wage sheet, stock movement, orders, cash / UPI out, usage per user. Excel export with 5 sheets (summary, attendance, wages, stock, orders); print. |
 | Entry log | `/log` | Every record with author and time, filter by user, reverse with a reason (subject to role rules). |
-| Settings | `/settings` | Language, theme, unit name, working days per month (W), photo limit, **holidays** (owner adds / removes dates), logins (add staff, deactivate), shop code, join code + key. |
+| Settings | `/settings` | Language, theme, unit name, working days per month (W), photo limit, holidays, overtime on / off, off-day policy, slip sections, operator permissions (SPEC-M13), logins (add staff, deactivate), shop code, join code + key. |
 | Worker's page | `/w/:token`, `/w`, `/w/join` | No login. Opened from a WhatsApp link or with shop code + name + worker code; remembered on that phone. Shows this month and expected pay, pay history with slip lines, advances, profile, "ask the owner". |
-| Founders' admin | `/admin`, `/admin/units/:unitId` | Read-only, English. Every unit with owner, logins, workers, entries this month; per unit: workers, wage sheet, stock, orders, usage, last 50 entries. Needs `ADMIN_KEYS`. |
+| Founders' console (SPEC-M18) | `/admin`, `/admin/new`, `/admin/units/:unitId`, `/admin/industries` | English. Every organisation with industry, status and this month's use; a 3-step wizard to create an organisation and invite its owner; per organisation: invite (resend, cancel), modules on / off, pause / resume (each with a reason), people, usage (counts, entries per user per day, last activity) and the changes log; industry packs. Never shows workers, wages, stock or entries. Needs `ADMIN_KEYS`. |
 
 ## 3. Data on the device (Dexie, database `bunkar-mvp`)
 
@@ -53,7 +60,7 @@ Code size: about 7 500 lines in `app/src` (excluding tests) and 950 in `server/`
 |---|---|---|
 | `records` | `id` (indexes: type, unitId, sync, day, at) | Every `Rec` of the unit: own pending ones and everything pulled. |
 | `photos` | `id` (index: sync) | Compressed JPEG blobs (longest edge ≤ 1280 px, quality ≈ 0.7) waiting for upload or already synced. |
-| `meta` | `key` | `bunkar.unit` {unitId, unitKey, unitName}, `bunkar.auth` {token, exp, userId}, `cursor` (pull position), `unitRegistered`, `bunkar.lock.<userId>` (PIN lockout), `bunkar.pin.<userId>` (this phone's PIN verifier), `scrub.pin.v1`. |
+| `meta` | `key` | `bunkar.unit` {unitId, unitKey, unitName}, `bunkar.auth` {token, exp, userId}, `bunkar.org` {industry, modules, status}, `cursor` (pull position), `unitRegistered`, `bunkar.lock.<userId>` (PIN lockout), `bunkar.pin.<userId>` (this phone's PIN verifier), `scrub.pin.v1`. |
 
 `localStorage` holds the session (`bunkar.session`), device id, language, theme and the saved worker-page token.
 
@@ -76,7 +83,7 @@ Record types and payloads:
 | Group | Type | Payload |
 |---|---|---|
 | Masters (versioned by `entityId`) | `user` | name, phone, role owner/staff, active. `pinHash`/`pinSalt` only on a device's own pending record (see §7). |
-| | `setting` | entityId `'unit'`, unitName, ownerPhone, lang, workingDaysPerMonth (26), photoRequiredAbovePaise (200000), holidays[] |
+| | `setting` | entityId `'unit'`, unitName, ownerPhone, lang, workingDaysPerMonth (26), photoRequiredAbovePaise (200000), holidays[], overtimeEnabled (off), offDayPolicy (`sundays_and_holidays`), slipSections, operatorPerms (SPEC-M13) |
 | | `worker` | name, phone, jobTitle, payType, salaryPaise / dailyRatePaise / pieceRatePaise, otRatePaise, joinedOn, active, photoId, accessCode |
 | | `item` | name, kind raw/finished, unit kg/pcs/litre/metre, lowStockQty, active |
 | | `buyer` | name, phone, city, active |
@@ -104,11 +111,25 @@ Record types and payloads:
 
 | Table | Columns | Notes |
 |---|---|---|
-| `units` | `unit_id` PK, `key_hash`, `salt`, `name`, `created_at`, `short_code` | Unit key stored as scrypt hash. `short_code` = 6-digit shop code, unique index. |
+| `units` | `unit_id` PK, `key_hash`, `salt`, `name`, `created_at`, `short_code`, `industry`, `modules` JSONB, `status`, `created_by` | Unit key stored as scrypt hash. `short_code` = 6-digit shop code, unique index. `industry` (default `carpet`), `modules` (a missing key means on; wages needs attendance) and `status` (`invited`, `active`, `paused`) belong to the founders (SPEC-M18 §1). |
 | `records` | `seq` BIGSERIAL PK, `id` TEXT UNIQUE, `unit_id`, `type`, `json` JSONB, `at`, `day` | The full `Rec` as JSONB. Indexes `(unit_id, seq)` for pulls and `(unit_id, type)` for rule lookups. `seq` is the pull cursor. |
 | `photos` | `id` PK, `unit_id`, `mime`, `bytes` BYTEA | JPEG / PNG / WebP, ≤ 400 KB per upload. |
 | `worker_links` | `token` PK, `unit_id`, `worker_id`, `created_at`, `revoked_at` | Worker-page links; a new link revokes the old one. |
+| `invites` | `id` PK, `unit_id`, `token_hash`, `code_hash`, `owner_name`, `owner_phone`, `lang`, `created_by`, `created_at`, `expires_at`, `used_at`, `revoked_at` | Single-use owner invites, valid 7 days. Only SHA-256 hashes of the link token and the 8-character code are stored. |
+| `platform_events` | `seq` PK, `at`, `actor`, `unit_id`, `action`, `before`, `after`, `reason` | Append-only log of founder actions and the owner's join. |
 | `meta` | `key` PK, `value` | `hmac_secret` when `BUNKAR_SECRET` is not set. |
+
+**Row-level security (SPEC-M18 §5).** `records` and `photos` have RLS enabled and forced. A row is visible
+only when its `unit_id` equals the request's `app.unit_id` setting, or inside the founders' read path
+(`app.admin = on`, used only for usage counts); writes must match `app.unit_id`. Each request runs in one
+transaction scoped this way. At start-up the server creates the limited role `bunkar_app` (`NOLOGIN
+NOBYPASSRLS`) when the database user may create roles, and serves every request through it; `platform_events`
+and `photos` are insert and read only for that role. If no role can be created and the user bypasses RLS, the
+server logs a warning. `worker_links` stay filtered in code, because the link token is looked up before the
+unit is known.
+
+**Schema changes** run at every start (`CREATE … IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`); they only add
+tables, columns and policies. Whether this stays is open (`docs/decisions.md` DM-001).
 
 Tests and the e2e harness use their own Postgres schema (`PGSCHEMA`); `PG_RESET=1` drops it at start (never on `public`).
 
@@ -117,23 +138,35 @@ Tests and the e2e harness use their own Postgres schema (`PGSCHEMA`); `PG_RESET=
 | Method & path | Auth | Purpose |
 |---|---|---|
 | `GET /api/health` | — | Health check. |
-| `POST /api/units` | — | Create a unit `{unitId, unitKey, name}` or confirm an existing one with its key → `shortCode`. |
+| `POST /api/units` | — | Confirm an existing unit with its key → `shortCode`. A new unit id is refused with 403 `invite_required` (SPEC-M18 §4). |
 | `POST /api/auth/token` | unit key + `{userId, pin}` | PBKDF2 PIN check on the server → HMAC token (365 days). Rate-limited per IP. 401 wrong PIN, 429 too many tries. |
-| `POST /api/sync` | unit key + Bearer token | Push `{records}` and pull `{since, limit ≤ 500}` → `{accepted, rejected[{id, reason}], records, cursor}`. Without a token, a unit that has users only allows a pull of `user` records (login screen bootstrap). |
+| `POST /api/sync` | unit key + Bearer token | Push `{records}` and pull `{since, limit ≤ 500}` → `{accepted, rejected[{id, reason}], records, cursor, view, org}`. `org` is the unit's industry, modules and status; `view.seePrices` tells the phone whether prices were removed. Without a token, a unit that has users only allows a pull of `user` records (login screen bootstrap). |
 | `GET /api/units/me` | unit key | Unit name and shop code. |
 | `PUT /api/photos/:id`, `GET /api/photos/:id` | unit key + Bearer token (once the unit has users) | Store / read a photo. 401 `needs_login` without a valid token for that unit. |
 | `POST /api/worker-links`, `POST /api/worker-links/revoke` | owner or staff token | Create / revoke a worker-page link. |
 | `GET /api/w/shop/:code` | public, rate-limited | Unit name and active worker names for the join screen. |
 | `POST /api/w/claim` | public, rate-limited | Shop code + worker + 4-digit code → worker-page token. |
 | `GET /api/w/:token` | public, rate-limited | That worker's records only (attendance, pieces, advances, payments, reversals, locks, settings). 410 when revoked. Never returns the access code. |
+| `POST /api/invites/lookup` | public, rate-limited | `{token}` or `{code}` → business name, owner, language, industry, expiry. 404 unknown, 410 used, cancelled or expired. |
+| `POST /api/invites/claim` | public, rate-limited | `{token or code, unitKey}` → the invited unit now belongs to this phone's key (status `active`); the phone then writes the owner and settings. |
 | `POST /api/admin/login` | `ADMIN_KEYS` name + key, rate-limited | Admin token (30 days). 403 when admin is disabled. |
-| `GET /api/admin/units`, `GET /api/admin/units/:unitId` | admin token | Read-only unit list and full records (PIN fields stripped). Admin tokens are refused by every unit endpoint. |
+| `GET /api/admin/units` | admin token | Every organisation with industry, modules, status and this month's entries and active days. |
+| `GET /api/admin/units/:unitId` | admin token | The organisation, its latest invite and its usage (counts per module, entries per user per day, last activity). No business records. |
+| `GET /api/admin/industries` | admin token | Industries and their default modules. |
+| `POST /api/admin/orgs` | admin token | Create an organisation `{name, industry, modules?, lang, ownerName, ownerPhone}` → `{unitId, shortCode, invite: {token, code, expiresAt}}`. |
+| `POST /api/admin/units/:unitId/invite` | admin token | `{action: resend | cancel}`; resend returns new secrets and the old invite stops working. 409 once the owner has joined. |
+| `POST /api/admin/units/:unitId/org` | admin token | `{modules?, status?, reason}`; reason required; status only `active` or `paused` after the owner has joined. |
+| `GET /api/admin/units/:unitId/events` | admin token | The founders' changes log for that organisation. |
+
+Admin tokens are refused by every unit endpoint and can never write a unit's records. Every founder action is written to `platform_events`.
 
 Any other `GET` serves the built app from `app/dist` (hashed assets cached for a year, `index.html` no-cache).
 
 ## 7. Rules enforced by the server
 
 On every pushed record (`server/rules.mjs` + `handleSync`):
+
+0. Organisation (SPEC-M18): a paused organisation can pull but every new record is refused (`org_paused`); a record of a module that is off, or a reversal of one, is refused (`module_off`). The data stays.
 
 1. Shape: id 8–64 chars, known type, matching unit, payload object, valid `at` and `day`, no duplicate id in the batch. A known id is accepted again without a second insert.
 2. Author: once the unit has users, a token is required and `by` must equal the token's user (`forged_author`). Before that, only `setting` and `user` are accepted (`bootstrap_only`).
@@ -197,12 +230,14 @@ app/src/
   i18n/        hi (default, in the main bundle), hin and en (lazy), per-feature dictionaries merged at load
   sync/        sync client
   worker/      public worker page
-  admin/       founders' admin
+  admin/       founders' console
+  industries/  industry packs (carpet, bags): job titles, item units, size unit, materials, words, art; industry choice for setup and login
+  landing/     public front page (lazy-loaded)
 ```
 
 Stack: React 19, React Router 7, Vite 8, TypeScript, Tailwind v4 with a hand-written UI kit, Dexie 4,
 vite-plugin-pwa (auto-update; the page reloads when a new build takes over, hourly update check), exceljs
-(lazy chunk, not precached), lucide icons, Mukta + Tiro Devanagari fonts.
+(lazy chunk, not precached), lucide icons, Mukta (body) and Eczar (headings) fonts.
 
 Layouts (SPEC-M12, desktop-first). `useIsDesktop()` (≥ 1024 px) picks one markup or the other; nothing is
 built twice and hidden with CSS.
@@ -226,12 +261,12 @@ in both themes.
 | Database | `docker compose up -d db` (Postgres 16 on :5432, user/password `bunkar`) |
 | API | `cd server && npm ci && npm start` (:8791; serves `app/dist` if built) |
 | App (dev) | `cd app && npm ci && npm run dev` (:5174, proxies `/api` to :8791) |
-| Demo data | `cd server && node seed-demo.mjs` (prints unit code, key, PIN 1234) |
+| Demo data | `cd server && SEED_ADMIN="name:key" node seed-demo.mjs [--industry bags]` (key from `ADMIN_KEYS`; prints unit code, key, PIN 1234) |
 | Unit tests | `cd app && npm run typecheck && npx vitest run` |
 | Server tests | `cd server && npm test` (throwaway schema per file) |
-| E2E | `cd app && npx playwright test` (starts API :8795 on schema `e2e` + Vite :5174). Functional specs 01–09 run in both projects (`mobile` 390×844, `desktop` 1440×900); 20/22 are desktop-only, 21 phone-only |
+| E2E | `cd app && npx playwright test` (starts API :8795 on schema `e2e` + Vite :5174). Specs 01–15 run in both projects (`mobile` 390×844, `desktop` 1440×900); 20, 22 and 23 are desktop only; 21, 24 and 25 run in `mobile` only (`playwright.config.ts`) |
 | Screenshots | `cd app && SHOTS_DIR=../../docs/screenshots/m12/after npx playwright test -c scripts/shots.config.ts` (seeded demo, API :8797 + Vite :5176; options `SHOTS_WIDTHS`, `SHOTS_ROUTES`, `SHOTS_THEME=dark`, `SHOTS_COLLAPSED=1`) |
-| Deploy | `render.yaml`: one Node web service (builds the app, runs the server) + one Postgres. Env: `DATABASE_URL`, `BUNKAR_SECRET`, `TRUST_PROXY=1`, optional `ADMIN_KEYS`. The blueprint names branch `mvp`, which currently equals `main`. |
+| Deploy | `render.yaml`: one Node web service on branch `main` (builds the app, runs the server); the database is on Neon. Live at https://1erp.solutions. Env: `DATABASE_URL`, `ADMIN_KEYS` (without it no organisation can be created), `BUNKAR_SECRET`, `TRUST_PROXY=1`, `NODE_VERSION=24`. Steps: `docs/deploy.md`. |
 
 ## 13. Known limits
 

@@ -102,3 +102,8 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 59 | M20 | Home page copy and photos for every manufacturing unit | DONE | copy test 10/10; 3 new photos (brass, wood, pottery) credited, 3 unused carpet photos removed; 12 photos load at 1440 |
 | 60 | M20 | e2e: chooser, themed login, unit wins, bags invite stitch line, landing names no other trade | DONE | e2e 25-industry-login 6/6, 24-landing 11/11 |
 | 61 | M20 | Hindi and Hinglish proofreading, once at the end (#9) | TODO | |
+
+## Round 9 — Docs match the code (#21, owner 2026-12-17)
+| # | Spec | Deliverable | Status | Evidence |
+|---|---|---|---|---|
+| 62 | — | docs/ARCHITECTURE.md and the product brief updated for M18 to M20; SPEC-M20 status | DOING | branch `docs/21-architecture-brief`; claims checked against the code (WATCHINGLOGS 2026-12-17) |

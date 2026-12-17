@@ -48,7 +48,7 @@ Status legend: Draft | Approved | Built.
 | SPEC-M17 | Visual redesign "Loom and register": new design system, carpet moments, purposeful motion, phone + desktop web | Built 2026-11-06, on main (1fe1b9d) |
 | SPEC-M18 | Platform base: organisations, industries, modules, invites, row-level security, founders' console | Built 2026-11-06, on main (bcf6fb8) |
 | SPEC-M19 | Public landing page at `/`, app home moved to `/home` | Built 2026-11-30, on main (PR #10) |
-| SPEC-M20 | Home page for every manufacturing unit; industry chooser and themed setup and login | Approved 2026-11-30, building on `feature/industry-login` |
+| SPEC-M20 | Home page for every manufacturing unit; industry chooser and themed setup and login | Built 2026-11-30, on main (PR #15, b96998b) |
 
 ---
 

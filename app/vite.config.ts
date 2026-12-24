@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { defineConfig, searchForWorkspaceRoot } from 'vite';
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -57,7 +58,11 @@ export default defineConfig({
   },
   // Pre-bundle the lazily imported Excel library so the first export click never triggers a dev reload.
   optimizeDeps: { include: ['exceljs'] },
-  server: { proxy: { '/api': { target: process.env.VITE_API_TARGET || 'http://localhost:8791', changeOrigin: true } } },
+  server: {
+    proxy: { '/api': { target: process.env.VITE_API_TARGET || 'http://localhost:8791', changeOrigin: true } },
+    // #24: the dev server may read the app itself and the one shared registry file, nothing else outside app/.
+    fs: { allow: [searchForWorkspaceRoot(process.cwd()), fileURLToPath(new URL('../shared/protected-fields.json', import.meta.url))] },
+  },
   preview: { proxy: { '/api': { target: process.env.VITE_API_TARGET || 'http://localhost:8792', changeOrigin: true } } },
   test: { environment: 'node', include: ['src/**/*.test.ts'] },
 });

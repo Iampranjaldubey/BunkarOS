@@ -281,6 +281,7 @@ sudo -u bunkar bash -c 'cd app && npm ci && npm run build && cd ../server && npm
 sudo systemctl restart bunkar
 curl -s http://127.0.0.1:8791/api/health && journalctl -u bunkar -n 20 --no-pager
 ```
+If the release changes the sync protocol (older apps get HTTP 426), send owners the notice in docs/deploy.md ("Releasing a version that changes the sync protocol") first. `systemctl restart` stops the old process before the new one starts, so the two never run at the same time.
 The server applies its own database migrations at start-up. Before an update that includes migrations, also take a boot-volume backup (Instance → Boot volume → Create backup; 5 are free) so the whole machine can be rolled back.
 
 ---

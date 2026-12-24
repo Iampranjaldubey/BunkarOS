@@ -8,7 +8,10 @@ import { SideNav, useNavCollapsed } from '../components/ui/SideNav';
 import { useIsDesktop } from '../components/ui/useIsDesktop';
 import { Skeleton } from '../components/ui/Feedback';
 import { useRecords } from '../db/hooks';
-import { addRecord } from '../db/repo';
+import { addRecord, StaleTabError, WriteBlockedError } from '../db/repo';
+import { useSyncState } from '../sync/client';
+import { useToast } from '../components/ui/Toast';
+import { UpdateBanner } from '../components/ui/UpdateBanner';
 import { getSettings } from '../domain/masters';
 import { formatDay } from '../domain/dates';
 import { todayIST } from '../domain/ids';
@@ -23,7 +26,7 @@ import type { UsageP } from '../db/types';
 
 /** App chrome. ≥ lg (SPEC-M12): collapsible side menu, top bar with today's date, content up to 88rem. Below lg: header + bottom bar as before. */
 export function AppLayout() {
-  const { role, user, logout } = useSession();
+  const { role, user, logout, refreshUnit } = useSession();
   const { t, lang } = useT();
   const isDesktop = useIsDesktop();
   const [collapsed, setCollapsed] = useNavCollapsed();
@@ -46,6 +49,18 @@ export function AppLayout() {
       void addRecord<UsageP>('usage', { screen: location.pathname }).catch(() => undefined);
     }
   }, [location.pathname, role]);
+
+  // #24: what the sync client knows about this device's data (also offline), and writes refused at the write boundary.
+  const { recovery, held = 0 } = useSyncState();
+  const toast = useToast();
+  useEffect(() => {
+    const onRejection = (ev: PromiseRejectionEvent) => {
+      if (ev.reason instanceof WriteBlockedError) { ev.preventDefault(); toast.show(t('recovery.blocked'), 'error'); }
+      else if (ev.reason instanceof StaleTabError) { ev.preventDefault(); toast.show(t('session.switched'), 'error'); void refreshUnit(); }
+    };
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => window.removeEventListener('unhandledrejection', onRejection);
+  }, [t, toast, refreshUnit]);
 
   const desktopNav = Boolean(role && isDesktop);
   const offset = desktopNav ? (collapsed ? 'pl-[76px]' : 'pl-64') : '';
@@ -70,6 +85,17 @@ export function AppLayout() {
             <LanguageSwitch />
           </div>
         </header>
+        <UpdateBanner />
+        {recovery && (
+          <div role="status" className="no-print border-b border-primary/30 bg-primary-soft" data-testid="recovery-banner" data-recovery={recovery}>
+            <p className="mx-auto flex max-w-md items-center gap-2 px-4 py-2.5 text-sm font-medium text-primary md:max-w-3xl lg:max-w-[88rem] lg:px-8">{t(recovery === 'prices' ? 'recovery.prices' : 'recovery.incomplete')}</p>
+          </div>
+        )}
+        {held > 0 && (
+          <div role="status" className="no-print border-b border-warn/30 bg-warn-soft" data-testid="held-banner">
+            <p className="mx-auto flex max-w-md items-center gap-2 px-4 py-2.5 text-sm font-medium text-warn md:max-w-3xl lg:max-w-[88rem] lg:px-8">{t('recovery.held')}</p>
+          </div>
+        )}
         {org.status === 'paused' && (
           <div role="status" className="no-print border-b border-warn/30 bg-warn-soft" data-testid="paused-banner">
             <p className="mx-auto flex max-w-md items-center gap-2 px-4 py-2.5 text-sm font-medium text-warn md:max-w-3xl lg:max-w-[88rem] lg:px-8"><PauseCircle aria-hidden="true" size={18} className="shrink-0" />{t('m18.pausedBanner')}</p>

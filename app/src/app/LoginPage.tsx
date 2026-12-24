@@ -17,7 +17,7 @@ export default function LoginPage() {
   const { t } = useT();
   const navigate = useNavigate();
   const { search } = useLocation();
-  const { refreshUnit } = useSession();
+  const { refreshUnit, switched } = useSession();
   const [users, setUsers] = useState<UserP[] | null>(null);
   const [picked, setPicked] = useState<UserP | null>(null);
   const [pin, setPin] = useState('');
@@ -51,6 +51,7 @@ export default function LoginPage() {
     setError(left > 0 ? t('login.lockedOut', { s: left })
       : result.reason === 'needs_internet' ? t('login.needsInternet')
       : result.reason === 'rate_limited' ? t('login.rateLimited')
+      : result.reason === 'other_unsent' ? t('login.otherUnsent')
       : t('login.wrongPin'));
     setPin('');
   };
@@ -71,6 +72,7 @@ export default function LoginPage() {
   return (
     <AuthShell subtitle={picked ? t('login.enterPin') : t('login.title')}>
       {unitName && <div className="-mt-2 flex items-center justify-center gap-2 text-ink-2"><Store aria-hidden="true" size={18} strokeWidth={1.75} className="text-muted" /><span className="font-medium text-ink">{unitName}</span></div>}
+      {switched && !error && <p role="status" className="text-center text-base font-medium text-warn" data-testid="session-switched">{t('session.switched')}</p>}
       {!picked ? (
         <AuthCard>
           {users && users.length === 0 ? (

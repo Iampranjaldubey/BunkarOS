@@ -9,9 +9,10 @@ import { setUnitName } from './unit-name';
 import { applyOrg } from '../sync/client';
 import type { OrgInfo } from '../sync/types';
 import { DEFAULT_SETTINGS, storePinVerifier, type UnitMeta } from './session';
+import { leaveForUnit, protectedUnsentElsewhere } from './unit-switch';
 
 export interface InviteInfo { unitName: string; ownerName: string; ownerPhone: string; lang: Lang; industry: string; expiresAt: string }
-export type InviteError = 'not_found' | 'used' | 'expired' | 'revoked' | 'offline' | 'error';
+export type InviteError = 'not_found' | 'used' | 'expired' | 'revoked' | 'offline' | 'error' | 'blocked';
 const inviteError = (status: number, error: string | undefined): InviteError =>
   status === 404 ? 'not_found' : error === 'invite_expired' ? 'expired' : error === 'invite_revoked' ? 'revoked' : status === 410 ? 'used' : 'error';
 /** Look an invite up by its link token or its typed code. */
@@ -27,6 +28,9 @@ export async function lookupInvite(ref: { token?: string; code?: string }): Prom
  * exactly like creating a unit did before SPEC-M18.
  */
 export async function claimInviteAndSetup(ref: { token?: string; code?: string }, pin: string): Promise<{ ok: true } | { ok: false; error: InviteError }> {
+  // #24: a new unit on this device waits while unsent entries with protected fields of the current unit remain
+  // (checked before the claim, so the invite is not used up).
+  if ((await protectedUnsentElsewhere()) > 0) return { ok: false, error: 'blocked' };
   const unitKey = generateUnitKey();
   let b: { unitId: string; name: string; ownerName: string; ownerPhone: string; lang: Lang; org: OrgInfo; error?: string };
   try {
@@ -35,6 +39,9 @@ export async function claimInviteAndSetup(ref: { token?: string; code?: string }
     if (!r.ok) return { ok: false, error: inviteError(r.status, b.error) };
   } catch { return { ok: false, error: 'offline' }; }
   const userId = uuid();
+  // #24: another unit's login never carries over (its other entries stay on this device, apart). Checked before the
+  // claim too (SetupPage), so this only fails if such entries appeared meanwhile.
+  await leaveForUnit(b.unitId);
   await setMeta('bunkar.unit', { unitId: b.unitId, unitKey, unitName: b.name } satisfies UnitMeta);
   setUnitName(b.name);
   await applyOrg(b.org);

@@ -375,3 +375,192 @@
 - Why: owner, 2026-12-17, after the project review.
 - Evidence: every claim checked against server/routes.mjs, server/db.mjs, server/industries.mjs, app/src/main.tsx, app/src/landing/LandingRoute.tsx, app/vite.config.ts, app/playwright.config.ts, render.yaml. Line counts 13,392 (app/src, no tests) and 1,733 (server/*.mjs). Vitest 98/98, server 52/52, typecheck 0, lint 0 errors and 57 warnings, run today on main. Docs only, no code.
 - Next: owner checks the brief wording; commit, push and PR on the owner's yes. Not changed here: the comment at server/routes.mjs:116 still says the admin API is read-only (code).
+
+## 2026-12-23 01:40 IST — Sprint 1: one writing push at a time per unit (#24, branch `fix/24-ledger-concurrency`, not committed)
+- What:
+  - Raised #24: audit R01, plus two problems found while checking it: two tabs pushing one record, and a founder pause racing a push.
+  - A push that carries records now locks its unit's `units` row (`SELECT … FOR NO KEY UPDATE`, `lockUnitForWrite` in `server/db.mjs`) before it reads anything the rules check. The organisation's status and modules are read under that lock.
+  - `insertRecord` refuses to run without the lock.
+  - A stored id is answered `accepted` only for the same unit, author and content (else `forged_author` or `duplicate_id`).
+  - Transaction-local limits: lock 10 s (then 503 `busy`), statement 30 s, idle 30 s.
+  - A connection whose ROLLBACK fails is closed, not pooled.
+  - At most 2 writing pushes per unit wait at once per process. A probe showed 8 queued pushes of one unit took all 8 pooled connections and delayed another unit by 1.8 s.
+  - New `server/test/concurrency.test.mjs`. Test harness: `startTestServer({ writeLimits })`, and `env.mjs` raises the admin and token rate limits.
+  - Docs: ARCHITECTURE §7 rule 1, §7a, §9, §13; decisions E-001; TASKS round 10.
+- Why: owner, 2026-12-22 (Sprint 1: R01 and the related Q01 tests; design approved, with a 10 s lock wait).
+- Evidence (all database runs on a disposable `postgres:16-alpine` container: PostgreSQL 16.15, tmpfs data, no mounts, loopback port picked by Docker, random credentials, a wrapper that clears the environment and checks a marker row; removed afterwards):
+  - Measured PostgreSQL 16.15 behaviour:
+    - no `transaction_timeout` (42704);
+    - `set_config(…, true)` values revert after COMMIT, ROLLBACK and an error;
+    - `lock_timeout` ends the wait with 55P03 after 303 ms;
+    - plain reads and other units' rows are not blocked, and a founder's UPDATE waits;
+    - a waiter reads the status committed while it waited;
+    - the idle limit ends the session and frees the row;
+    - eight 0.3 s statements with 0.3 s gaps committed after 4.8 s with every limit at 0.5 s, so there is no total cap.
+  - Server suite on unchanged 2bee565: 52/52.
+  - Before the change, with unchanged server code, 13 of 17 new tests failed:
+    - both payments accepted;
+    - an entry stored after its month's lock;
+    - stock at −1 kg;
+    - 6 of 5 carpets reserved;
+    - a device missing 2 committed records;
+    - the second tab told `duplicate_id`;
+    - records written after the pause answered;
+    - a push accepted after the pause committed;
+    - no lock wait (200, not 503);
+    - no statement limit;
+    - no write lock.
+  - After the change:
+    - concurrency file 18/18 in 10 consecutive runs;
+    - server suite 70/70 three times;
+    - Vitest 98/98, typecheck 0, lint 0 errors and 57 warnings;
+    - build OK (written to a scratch folder; `app/dist` untouched);
+    - Playwright 71/71 (11.3 min) twice, the second run on the final code.
+- Found, not fixed here (each needs its own issue):
+  1. `server/db.mjs:32` and `server/test/resilience.test.mjs:12` fall back to `postgres://bunkar:bunkar@localhost:5432/bunkar` when `DATABASE_URL` is missing. The new test file follows the same convention so it uses the same database as the server. With the old `bunkar-mvp-db` container running, a plain `npm test` would create schemas in it.
+  2. Worker-link creation (`server/routes.mjs` `handleWorkerLink`, `handleWorkerClaim`) checks for a link and then creates one outside a transaction, so two requests at once can leave two active links for one worker.
+  3. A phone keeps its own copy of a record the server refused as `duplicate_id` and never stores the server's version (`app/src/sync/client.ts:451`).
+  4. The e2e API listens on all interfaces (`*:8795`) while Playwright runs.
+- Next: owner review and an independent code review; then commit, push and a PR with `Fixes #24` on the owner's yes.
+
+## 2026-12-23 07:30 IST — #24 review round 1: retry identity, server copy wins on the phone, malformed known ids, docs
+- What:
+  - **S1-01:** a resend of a stored id is compared with what the sender sent. A server-filled field (PIN hash on a user edit, stored prices on a hidden-price operator edit) that the resend lacks is left out whatever today's permissions are, so a lost-answer retry stays accepted after the owner shows or hides prices and after the author logs in again. No original-submission history is stored, and the same rule applies to old rows.
+  - **S1-03:** while the sender may not see prices, prices are left out on both sides, so a right and a wrong price get the same answer.
+  - **S1-04:** a stored id with a non-object payload is refused `invalid_payload` per record (was a 500 that rolled back the whole push); odd type names are safe.
+  - **S1-02 (client):** every pulled record replaces the local copy with the same id, as this login may see it. A different pending copy or a refused copy is kept under `meta` `sync.conflict.<id>` in the same IndexedDB transaction, and the log shows its reason. Refused `duplicate_id` and `forged_author` entries whose server copy never arrived are searched for once with a pull from 0 that leaves the cursor alone; only a complete search marks the ones not found. A forced resync keeps refused entries and kept copies, minus hidden fields.
+  - **S1-08:** ARCHITECTURE §3, §7 rule 1, §7a, §9, §13 and decisions E-001 corrected (retry identity and its limits, legacy policy, reconciliation, writer cap after the unit-key check and per process, busy vs uncertain answers, no deadline for a whole push, gaps prevented, not repaired, mixed-version deploys). The unsupported "needs a broken or edited client" sentence is removed.
+- Why: independent Codex review "request changes" (S1-01 to S1-04, S1-08); owner authorised frontend sync changes 2026-12-23.
+- Evidence (new disposable `postgres:16-alpine` container for this round, PostgreSQL 16.15, tmpfs, no mounts, a loopback port picked by Docker, guard wrapper; removed afterwards):
+  - Before the corrections: `server/test/replay.test.mjs` 4 of 7 failed (retry after prices shown: `duplicate_id`; right and wrong price guess answered differently; legacy operator edit refused; malformed payload: HTTP 500). `app/src/sync/reconcile.test.ts` 7 of 11 failed (refused copy kept counting 0 instead of ₹700; server copy behind the cursor never used; outside the page; restart; hidden price kept; forced resync deleted the refused entry; two tabs left the entry refused for good).
+  - After: replay 7/7 ×5, concurrency 18/18 ×5, server suite 77/77 ×3, Vitest 109/109 (reconcile 11/11 ×3), typecheck 0, lint 0 errors and 57 warnings, build OK (scratch folder), new `e2e/26-desktop-tabs.spec.ts` 20/20 (×10), full Playwright 73/73 (11.5 min).
+  - Test J first failed in about 1 run in 3: it polled `pg_stat_activity` from the connection holding the open transaction, which keeps one statistics snapshot for the whole transaction. It now polls from a second connection; the app was not at fault.
+- Follow-up (not done here): S1-05 long pushes, S1-06 database test configuration, S1-07 harness hardening. Also: the search costs one full pull per set of refused known-id entries; reason codes in the log stay untranslated codes, as before.
+- Next: independent review round 2; then commit, push and PR `Fixes #24` on the owner's yes.
+
+## 2026-12-23 18:45 IST — #24 review round 2: four failures reproduced; design waiting for owner approval
+- What: reproduced R2-01 to R2-04 against the current branch code, with new tests that stay in the tree, failing until the corrections are built:
+  - `server/test/replay.test.mjs` R2-01a and R2-01c fail: an owner's ₹560 order, or an operator's who may see prices, resent without the price is accepted. R2-01b passes: a changed price is refused.
+  - `app/e2e/27-desktop-replay.spec.ts` fails: after the replay and a reload, the device holds the order as `synced` without a price.
+  - `app/src/sync/rebuild.test.ts` 4 of 4 fail:
+    - another tab's pending advance written during the rebuild is deleted;
+    - cut off after the view is saved, prices stay on the device;
+    - cut off before the cursor is reset, 0 of 6 records come back;
+    - a late answer replaces the kept ₹900 evidence.
+  - Found by reading the code (not yet tested): `cursor`, `sync.view` and `sync.conflict.*` are single keys for the whole browser. Joining or claiming another unit (`app/app/session.tsx` `joinUnit`, `app/app/invite.ts`) keeps the old unit's cursor, and `seq` is shared by all units, so the new unit's earlier records can be skipped. The old unit's records also stay in IndexedDB.
+- Why: independent review round 2, "request changes"; the owner asked to look for shared causes and to ask before schema, API or spec changes.
+- Evidence: /tmp/r01/r2-server-before.final.out, r2-e2e27-before.final.out, r2-client-before.final.out (disposable PostgreSQL 16.15 container, removed afterwards).
+- Next: owner decides on the design (records.submitted column, `known` in the push answer, per-unit sync state with an epoch, transactional rebuild with a resume marker, append-only evidence, Web Locks); then build, verify, and stop for review round 3.
+
+## 2026-12-23 23:55 IST — #24 review round 2 built: submission digest, `known`, device sync per unit
+- What:
+  - **Server (R2-01):**
+    - new `records.submitted_digest` (nullable, `ADD COLUMN IF NOT EXISTS`): the SHA-256 of the canonical submission (sorted keys, no device bookkeeping), stored at insert and never sent out;
+    - `server/replay.mjs` decides replays: unit, payload shape and author first; while prices are hidden from the sender, prices are not compared, so no guess can be tested; otherwise the digest must match; rows without a digest must match the stored record exactly, except a user record's PIN fields;
+    - push answers carry `known`: the stored copy, in the sender's view, of every pushed id the unit holds, at most 500.
+  - **Device (R2-02 to R2-04, unit isolation), in the new `app/src/sync/state.ts` and in `client.ts`:**
+    - sync state kept per unit (cursor, view, epoch, rebuild mark), moved once from the older single keys only when no other unit's server records are on the device;
+    - every answer is applied in one IndexedDB transaction, and only under the unit, token user and epoch it was asked in; the cursor never goes back;
+    - "accepted" and "refused" only change an entry still pending and unchanged since it was sent;
+    - the rebuild is one transaction with a resume mark;
+    - evidence of refused attempts is append-only, stripped on a downgrade, and shown to its author and the owner only;
+    - joining or claiming another unit ends the old login; the old unit's entries stay apart and unsent;
+    - the pending count and the log are scoped to the active unit.
+  - **Tests:**
+    - server `replay.test.mjs` +8: digest, `known`, an older-client contract, the migration run twice, the hidden-price guess after a downgrade;
+    - device `rebuild.test.ts` (18), with shared fake server `testkit.ts`; `reconcile.test.ts` rewritten on it (12);
+    - e2e `28-desktop-rebuild.spec.ts`.
+  - **Docs:** SPECS M13 and M16, ARCHITECTURE §3, §5, §6, §7 rule 1, §7a, §13, decisions E-001.
+- Why: owner approved the design 2026-12-23 (A to F; Web Locks deferred; other-unit isolation required now).
+- Evidence (new disposable `postgres:16-alpine` container, PostgreSQL 16.15, tmpfs, no mounts, loopback port picked by Docker, guard wrapper; removed afterwards):
+  - **Before** (18:45 entry; `/tmp/r01` was cleared by a restart, so the server and e2e outputs from then are not kept): replay R2-01a and R2-01c failed; e2e 27 failed; the four original device reproductions failed, re-run tonight against the round-1 client: 4 of 4 failed. The final device suite run against a copy of the round-1 client: 17 of 18 failed (for example the other tab's entry was lost at IndexedDB step 12 of 43).
+  - **After:**
+    - server suite 85/85 ×3; replay 15/15 ×5; concurrency 18/18 ×5;
+    - Vitest 128/128 ×3, including `rebuild.test.ts` 18 (another tab writes at every one of 43 IndexedDB steps; the cycle is cut off at every IndexedDB write; restarts; late answers after logout, user change, unit change and another tab's rebuild; two tabs pulling; storage move, interrupted and repeated; unit switching with unsent entries; evidence privacy; R2-01 on the device; a server before #24);
+    - typecheck 0; lint 0 errors, 57 warnings; build OK (scratch folder; `app/dist` untouched);
+    - e2e 26, 27, 28: 20/20 (×5); full Playwright 75/75 (11.9 min).
+  - Found while building: a browser run showed the rebuild mark cleared earlier than a unit test expected. Traced: a push answer's page from the rebuilt cursor is a complete read, so it may end the rebuild. Kept the rule and added both cases as unit tests (an answer lost from 0 keeps the mark; a complete page ends it).
+- Not done: Web Locks (deferred by the owner); physical removal of an inactive unit's data (deferred; logical isolation built); S1-05 to S1-07.
+- Next: independent review round 3.
+
+## 2026-12-24 08:30 IST — #24 review round 3 built: one login per profile, held entries, no-delete permission changes, admission
+- What (owner decisions 2026-12-24; branch `fix/24-ledger-concurrency`, not committed):
+  - **R3-01:**
+    - an unsent entry the current permissions do not allow (a protected field while prices are hidden; anything while "Add entries" is off) is held: pending, whole, not sent (`pushPolicy`, `holdReason`);
+    - a `forbidden_price` or `forbidden_permission` refusal holds it too, and an older app's refusal becomes held at migration;
+    - held entries are released in the same cycle once the permission returns; the badge and a banner show the count.
+  - **R3-02:**
+    - one active identity per browser profile (`bunkar.identity` with a generation; each tab's binding in sessionStorage); another tab locks with "someone else logged in or out" and `addRecord` refuses a stale tab;
+    - reads are redacted for operators who may not see prices (`db/redact.ts`, used by `useRecords` and `allRecords`; unknown counts as hidden);
+    - a login other than the owner waits while another login's unsent priced entries are on the device; joining or claiming another unit waits while unsent priced entries remain (checked before the invite is used); logout deletes nothing;
+    - one registry, `shared/protected-fields.json`, read by `server/protected-fields.mjs` and `app/src/sync/protected.ts`, with a narrowly scoped Vite `server.fs.allow`.
+  - **R3-03:**
+    - permission changes never delete: hiding strips fields in place (also offline, at a staff login); showing schedules a scan from 0 whose position is stored per page;
+    - `complete` is set only by a scan that reaches the end; every device checks once after this update (a cursor proves nothing);
+    - the recovery state is read before the online check and shown offline;
+    - `addRecord` refuses ledger-dependent writes while history is incomplete, and priced-master edits while prices refresh (`domain/recovery.ts`); the export waits.
+  - **R3-04:** a writing push needs a valid token of an active user of the unit before it is admitted, checked again under the lock; bootstrap is unchanged; requests without `x-sync-protocol: 2` get 426.
+  - **Dexie version 2:** the same stores; the migration runs in the version-change transaction; the older `sync.view` key is kept equal to the view for an older build.
+  - **Strings:** Hindi, Hinglish and English in `i18n/sync.*.ts`, to be proofread (#9).
+- Why: independent review round 3 (R3-01 to R3-04); owner approval 2026-12-24.
+- Evidence (disposable `postgres:16-alpine` container `r01g-…`, PostgreSQL 16.15, tmpfs, no mounts, loopback port picked by Docker, guard wrapper; removed afterwards):
+  - **Before:** design-phase reproductions on the round-2 code (2026-12-24 04:40, `/tmp/r01/r3-repro`):
+    - the ₹900 order ended refused without its price and was not in PostgreSQL;
+    - a staff session next to an owner token stored the ₹560 price;
+    - after an interrupted rebuild and an offline restart: no recovery state and 0 login users;
+    - two token-less pushes took both writer slots and the owner got 503.
+  - **After:**
+    - server 92/92 ×4; concurrency 18/18, replay 15/15, admission 7/7 each ×5;
+    - Vitest 145/145; sync tests 55/55 ×5 (identity, migration with a cut-off at every write of the upgrade, rebuild with another tab writing at every IndexedDB request);
+    - typecheck 0; lint 0 errors and 57 warnings; build OK (scratch folder);
+    - e2e 26–30: 35/35 (×5), including spec 30 against the baseline 2bee565 app and server (deploy with an old tab open, rollback, roll forward);
+    - full Playwright 78/78 (12.8 min).
+  - Found while testing:
+    - `useRecords` produced a new array on every write to `meta`, which reset the order form while an operator typed (e2e 12 failed); fixed by a separate permission query and memoised redaction.
+    - Two server processes starting at the same moment deadlocked in the start-up migration (DM-001 note).
+- Existing tests changed (expectations only, the same scenario):
+  - `server/test/admin.test.mjs` sends the protocol header;
+  - `client.test.ts` "same view": one history check, then none;
+  - `reconcile.test.ts`: a complete state for the no-search case, and the refusal-for-price case expects a held entry;
+  - `rebuild.test.ts`: in-place downgrade and upgrade scans instead of delete-and-refetch.
+- Next: independent review round 4.
+
+## 2026-12-25: #24 review round 4, two release blockers (forms reset, 426 notice)
+- What:
+  - Blocker 1: the order, worker and stock item edit forms re-filled every field whenever records changed (`useEffect` on `[existing]`). Now `lib/useSeededFields.ts` fills only untouched fields, and each page renders its form with `key={id}`. The carpet form already had one form per record; it now also takes a late cost or price into untouched fields.
+  - Blocker 2: a 426 is an explicit state (`outdated`, kept in `meta` until a sync succeeds) with an "Update needed" badge and a lasting notice (`UpdateBanner`, also on login screens) in Hindi, Hinglish and English. Update checks for the new service worker, waits until it is active (at most 15 s) and reloads once. With unsaved typed input on the screen it asks first. `registerSW` gets `onNeedReload`, so a new version that takes over by itself no longer reloads over typed input. Pending entries are never touched; there is no automatic reload after a 426.
+  - Docs: SPECS sync integrity, ARCHITECTURE §13, decisions E-001 round 4, deploy.md "Releasing a version that changes the sync protocol" (the manual owner notice for already released apps, no-overlap deploy), DEPLOY-OCI B14.
+- Why: independent review round 4 found both as release blockers.
+- Evidence:
+  - Disposable database: container `r01h-20261224235218-c5633f` (tmpfs, loopback ephemeral port, label checked by the guard before every run).
+  - Before:
+    - e2e 31 on the unchanged forms: 2/2 failed ("Kashan Royal" typed, "Kashan" shown after an unrelated entry synced, and after a price refresh ended).
+    - A production build of the pre-fix code (this round's blocker-2 edits reversed, scratch copy): 3 syncs refused with 426, no notice, badge showed only the waiting entry; the service worker update reloaded the page by itself and the typed worker name "Salim" was lost.
+  - After:
+    - e2e 31: 2/2 ×3; PostgreSQL holds exactly the original and one new version with the typed value and the price.
+    - `src/sync/outdated.test.ts` 2/2; Vitest 147/147.
+    - e2e 32 (two production builds, real service worker, a server that needs protocol 3): notice shown and kept after a restart with the server unreachable, entry pending and not stored, no reload by itself, Update asks when a name is typed, then loads the new version, which sends the entry once; browser storage kept; at most 3 page loads and none afterwards. 1/1 ×3.
+    - e2e 30 (baseline 2bee565 compatibility) with `dist-new` rebuilt: 1/1.
+    - Full Playwright 81/81 (13.3 min).
+    - Typecheck 0; lint 0 errors and 54 warnings (57 before; three removed `useEffect` re-fills); build OK in a scratch folder, `app/dist` untouched.
+  - No server or shared file changed this round, so the server suites were not re-run (92/92 ×4 in round 3).
+- New Hindi strings to proofread: `sync.outdated`, `update.outdated`, `update.ready`, `update.confirm`, `update.action` (`app/src/i18n/sync.hi.ts`).
+- Next: owner review. No commit, push or deploy.
+
+## 2026-12-25: #24 review round 5, no automatic reload on a service-worker update
+- What:
+  - `app/update.ts`: `onNewVersionActive` (registerSW `onNeedReload`, called for the plugin's every takeover: own update, controllerchange, another tab's update) only shows the update banner; it never reloads. `reloadForUpdate()` runs only after the user confirmed.
+  - `UpdateBanner`: Update always asks ("Yes, reload" or Cancel). Cancel restores the banner and changes nothing else.
+  - Removed the typed-input tracker (`lib/edits.ts`, its use in `main.tsx` and `AppLayout.tsx`, the `data-no-unsaved` marks), so `WorkersPage`, `CataloguePage` and `PersonPicker` are back to their committed state. No form changed.
+  - Strings: `update.confirm` reworded, `update.reload` added (hi, hin, en).
+- Why: the final review found that a dropdown-only or button-only change was still reloaded away, and every open tab reloaded on an update.
+- Evidence:
+  - Disposable database `r01i-20261225012719-83c7fc` (guard positive; a wrong RUN exits 90).
+  - Before (production build of the round-4 behaviour, scratch copy): after the other tab found the new version, both tabs reloaded by themselves; the job dropdown went from "finisher" back to "weaver" and the pay-type button choice was lost; no banner.
+  - After:
+    - e2e 32 (two production builds, real service worker, production cache headers, two tabs): both tabs got controllerchange and the banner and were not reloaded; the dropdown and button choices stayed; the other tab opened a screen it had not loaded; Update asked, Cancel kept the page; a 426 kept the entry pending with no reload; "Yes, reload" loaded the new version once, the entry was stored exactly once, browser storage kept, the other tab not reloaded. 1/1 ×3.
+    - `outdated.test.ts` 2/2; with `landing.copy` and `migration` tests 16/16.
+    - Typecheck 0; lint 0 errors and 54 warnings.
+  - Not re-run (unchanged by this round): server suites, e2e 30 and 31, the full Playwright suite.
+- New Hindi strings to proofread: `update.confirm`, `update.reload` (`app/src/i18n/sync.hi.ts`).
+- Next: owner review. No commit, push or deploy.

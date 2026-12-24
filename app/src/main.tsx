@@ -13,12 +13,14 @@ import './index.css';
 try { const th = localStorage.getItem('bunkar.theme'); if (th === 'light' || th === 'dark') document.documentElement.dataset.theme = th; } catch { /* ignore */ }
 import App from './App.tsx';
 import { registerSW } from 'virtual:pwa-register';
+import { onNewVersionActive } from './app/update';
 
-// Service worker: auto-update. When a new build is deployed, the plugin's client
-// reloads the page once the new worker takes control, so nobody keeps running an
-// old bundle; a long-open tab also checks for a new version every hour.
+// Service worker: auto-update. A new build's worker installs and takes control by itself; a long-open tab also checks
+// for a new version every hour. #24: the page is never reloaded by that. `onNeedReload` replaces the plugin's own
+// reload and shows the update banner; the page reloads only when the user taps Update and confirms.
 registerSW({
   immediate: true,
+  onNeedReload: onNewVersionActive,
   onRegisteredSW(_url, registration) {
     if (registration) setInterval(() => { void registration.update(); }, 60 * 60 * 1000);
   },

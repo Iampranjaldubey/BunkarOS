@@ -9,6 +9,7 @@ import { knotClass } from '../../components/carpet/knots';
 import { cn } from '../../lib/utils';
 import { useToast } from '../../components/ui/Toast';
 import { useRecords } from '../../db/hooks';
+import { useSyncState } from '../../sync/client';
 import { listWorkers, listItems, getSettings } from '../../domain/masters';
 import { monthReport } from '../../domain/dashboard';
 import { formatINR } from '../../domain/money';
@@ -25,6 +26,7 @@ export default function MonthPage() {
   const { t, lang } = useT();
   const toast = useToast();
   const recs = useRecords();
+  const { recovery } = useSyncState(); // #24: an export waits while the data here is being checked (its totals could be short)
   const today = todayIST();
   const [month, setMonth] = useState(monthOf(today));
   const [busy, setBusy] = useState(false);
@@ -55,7 +57,7 @@ export default function MonthPage() {
       <div className="no-print mb-4 flex flex-wrap items-center gap-2" data-testid="month-toolbar">
         <MonthPicker month={month} onChange={setMonth} />
         <div className="ml-auto flex gap-2">
-          {canExport && <Button size="md" onClick={() => void doExport()} disabled={busy} data-testid="export-xlsx"><FileSpreadsheet aria-hidden="true" size={18} />{t('month.export')}</Button>}
+          {canExport && <Button size="md" onClick={() => void doExport()} disabled={busy || Boolean(recovery)} title={recovery ? t('recovery.blocked') : undefined} data-testid="export-xlsx"><FileSpreadsheet aria-hidden="true" size={18} />{t('month.export')}</Button>}
           <Button size="md" variant="ghost" onClick={() => window.print()} aria-label={t('month.print')}><Printer aria-hidden="true" size={18} /></Button>
         </div>
       </div>

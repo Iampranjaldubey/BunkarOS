@@ -36,6 +36,15 @@ export interface Rec<P = unknown> {
   sync: SyncState;
   serverSeq?: number;
   rejectReason?: string;
+  /** #24: a refused entry whose id may be on the server was searched for there and is not (this unit holds no such id). */
+  reconcileCheckedAt?: string;
+  /**
+   * #24 (R3-01): an unsent entry this device may not send under the current permissions (it carries a protected field
+   * the login may not see, or the login may not add entries). Kept whole and pending; sent when the permission returns.
+   * `heldUnder`: the unit setting's `at` when it was held (a changed setting is checked again). Never sent to the server.
+   */
+  held?: 'forbidden_price' | 'forbidden_permission';
+  heldUnder?: string;
   photoIds?: string[];
   /** Set when this record replaces an earlier one the UI "edited" (the old one is reversed). */
   replaces?: string;

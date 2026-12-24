@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { db } from '../db/db';
 import type { Rec } from '../db/types';
 import { syncNow } from './client';
+import { readUnitState } from './state';
 
 const rec = (id: string, by: string): Rec => ({ id, type: 'attendance', unitId: 'u1', payload: { workerId: 'w', status: 'present', otHours: 0 }, by, role: 'staff', device: 'd', at: '2026-10-23T10:00:00Z', day: '2026-10-23', sync: 'pending' });
 
@@ -105,7 +106,7 @@ describe('sync client — forced resync when the server view changes (SPEC-M13 A
     expect(calls.some((c) => c.since === 0)).toBe(true); // then a pull from the start
     expect((await db.records.get('o1'))?.payload).not.toHaveProperty('pricePaise');
     expect((await db.records.get('p1'))?.sync).toBe('synced');
-    expect((await db.meta.get('sync.view'))?.value).toEqual({ seePrices: false });
+    expect((await readUnitState('u1'))?.view).toEqual({ seePrices: false }); // #24: the view is kept per unit (was meta 'sync.view')
 
     // Owner shows prices again → the next sync brings them back.
     seePrices = true; calls.length = 0;
@@ -123,6 +124,11 @@ describe('sync client — forced resync when the server view changes (SPEC-M13 A
       since.push((JSON.parse(String(init?.body ?? '{}')) as { since: number }).since);
       return new Response(JSON.stringify({ accepted: [], rejected: [], records: [], cursor: 7, view: { seePrices: true } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }) as unknown as typeof fetch;
+    await syncNow();
+    // #24: storage from before #24 gets one check of its history from 0 (a cursor alone does not prove it complete).
+    expect(since.filter((s) => s === 0)).toEqual([0]);
+    expect((await db.records.get('o1'))?.payload).toHaveProperty('pricePaise', 500_000);
+    since.length = 0;
     await syncNow();
     expect(since.every((s) => s === 7)).toBe(true);
     expect((await db.records.get('o1'))?.payload).toHaveProperty('pricePaise', 500_000);

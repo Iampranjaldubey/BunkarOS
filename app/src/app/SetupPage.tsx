@@ -8,6 +8,7 @@ import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { useToast } from '../components/ui/Toast';
 import { useT } from '../i18n';
 import { joinUnit, useSession } from './session';
+import { JoinBlockedError } from './unit-switch';
 import { claimInviteAndSetup, lookupInvite, type InviteError, type InviteInfo } from './invite';
 import { AuthShell, AuthCard } from './AuthShell';
 
@@ -124,6 +125,9 @@ export default function SetupPage() {
       await refreshUnit();
       toast.show(t('action.done'), 'success');
       navigate('/login', { replace: true });
+    } catch (err) {
+      if (err instanceof JoinBlockedError) { setErrors({ joinKey: t('join.blocked') }); return; } // #24
+      throw err;
     } finally { setBusy(false); }
   };
 

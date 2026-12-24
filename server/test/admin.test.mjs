@@ -44,7 +44,7 @@ test('units list shows the unit with owner + worker counts; unit detail shows us
 
 test('an admin token is not a unit token: /api/sync and /api/worker-links refuse it; no token → 401', async () => {
   const { token: at } = await (await login('shubham', 'test-admin-key-123')).json();
-  const s = await fetch(`${srv.base}/api/sync`, { method: 'POST', headers: { 'x-unit-id': unitId, 'x-unit-key': UNIT_KEY, 'Content-Type': 'application/json', Authorization: `Bearer ${at}` }, body: JSON.stringify({ records: [makeRec('advance', { workerId: 'w1', amountPaise: 1, mode: 'cash' }, { unitId, by: ownerId })], since: 0 }) });
+  const s = await fetch(`${srv.base}/api/sync`, { method: 'POST', headers: { 'x-unit-id': unitId, 'x-unit-key': UNIT_KEY, 'Content-Type': 'application/json', 'x-sync-protocol': '2', Authorization: `Bearer ${at}` }, body: JSON.stringify({ records: [makeRec('advance', { workerId: 'w1', amountPaise: 1, mode: 'cash' }, { unitId, by: ownerId })], since: 0 }) });
   assert.equal(s.status, 401);
   const wl = await fetch(`${srv.base}/api/worker-links`, { method: 'POST', headers: { 'x-unit-id': unitId, 'x-unit-key': UNIT_KEY, 'Content-Type': 'application/json', Authorization: `Bearer ${at}` }, body: JSON.stringify({ workerId: 'w1' }) });
   assert.equal(wl.status, 401);

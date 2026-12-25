@@ -7,8 +7,12 @@ import { BottomNav } from '../components/ui/BottomNav';
 import { SideNav, useNavCollapsed } from '../components/ui/SideNav';
 import { useIsDesktop } from '../components/ui/useIsDesktop';
 import { Skeleton } from '../components/ui/Feedback';
-import { useRecords } from '../db/hooks';
-import { addRecord, StaleTabError, WriteBlockedError } from '../db/repo';
+import { useDeviceQueue, useRecords } from '../db/hooks';
+import { addRecord, LocalSaveError, StaleTabError, WriteBlockedError } from '../db/repo';
+import { markRefusedSeen } from '../db/queue';
+import { Button } from '../components/ui/Button';
+import { LogoutGuard } from './LogoutGuard';
+import { useRequestLogout } from './logout';
 import { useSyncState } from '../sync/client';
 import { useToast } from '../components/ui/Toast';
 import { UpdateBanner } from '../components/ui/UpdateBanner';
@@ -26,7 +30,12 @@ import type { UsageP } from '../db/types';
 
 /** App chrome. ≥ lg (SPEC-M12): collapsible side menu, top bar with today's date, content up to 88rem. Below lg: header + bottom bar as before. */
 export function AppLayout() {
-  const { role, user, logout, refreshUnit } = useSession();
+  return <LogoutGuard><Layout /></LogoutGuard>;
+}
+
+function Layout() {
+  const { role, user, unitId, refreshUnit } = useSession();
+  const requestLogout = useRequestLogout();
   const { t, lang } = useT();
   const isDesktop = useIsDesktop();
   const [collapsed, setCollapsed] = useNavCollapsed();
@@ -52,11 +61,13 @@ export function AppLayout() {
 
   // #24: what the sync client knows about this device's data (also offline), and writes refused at the write boundary.
   const { recovery, held = 0 } = useSyncState();
+  const queue = useDeviceQueue(); // #27: refusals this login may see (its own; every one for the owner)
   const toast = useToast();
   useEffect(() => {
     const onRejection = (ev: PromiseRejectionEvent) => {
       if (ev.reason instanceof WriteBlockedError) { ev.preventDefault(); toast.show(t('recovery.blocked'), 'error'); }
       else if (ev.reason instanceof StaleTabError) { ev.preventDefault(); toast.show(t('session.switched'), 'error'); void refreshUnit(); }
+      else if (ev.reason instanceof LocalSaveError) { ev.preventDefault(); toast.show(t('save.failed'), 'error'); } // #28: the form keeps what was typed
     };
     window.addEventListener('unhandledrejection', onRejection);
     return () => window.removeEventListener('unhandledrejection', onRejection);
@@ -70,7 +81,7 @@ export function AppLayout() {
       {desktopNav && role && (
         <div className={cn('no-print fixed inset-y-0 left-0 z-40 border-r border-line bg-surface', collapsed ? 'w-[76px]' : 'w-64')}>
           <SideNav role={role} unitName={unitName || t('app.name')} userName={user?.name ?? ''} collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)}
-            onLogout={() => { void logout().then(() => navigate('/login', { replace: true })); }} />
+            onLogout={requestLogout} />
         </div>
       )}
       <div className={offset}>
@@ -89,6 +100,17 @@ export function AppLayout() {
         {recovery && (
           <div role="status" className="no-print border-b border-primary/30 bg-primary-soft" data-testid="recovery-banner" data-recovery={recovery}>
             <p className="mx-auto flex max-w-md items-center gap-2 px-4 py-2.5 text-sm font-medium text-primary md:max-w-3xl lg:max-w-[88rem] lg:px-8">{t(recovery === 'prices' ? 'recovery.prices' : 'recovery.incomplete')}</p>
+          </div>
+        )}
+        {queue.unseen > 0 && (
+          <div role="status" className="no-print border-b border-given/30 bg-given-soft" data-testid="refused-banner">
+            <div className="mx-auto flex max-w-md flex-wrap items-center gap-3 px-4 py-2.5 md:max-w-3xl lg:max-w-[88rem] lg:px-8">
+              <p className="min-w-0 flex-1 text-sm font-medium text-given">{t('refused.banner', { n: queue.unseen })}</p>
+              <span className="flex flex-wrap gap-2">
+                <Button size="md" variant="secondary" onClick={() => navigate('/log?show=refused')} data-testid="refused-view">{t('refused.view')}</Button>
+                <Button size="md" variant="secondary" onClick={() => { if (unitId && user) void markRefusedSeen(unitId, user.id, queue.refused); }} data-testid="refused-seen">{t('refused.seen')}</Button>
+              </span>
+            </div>
           </div>
         )}
         {held > 0 && (

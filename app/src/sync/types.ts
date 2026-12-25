@@ -16,6 +16,14 @@ export interface SyncStateView {
   recovery?: RecoveryKind | null;
   /** #24: entries kept on this device until a permission returns (held). */
   held?: number;
+  /** #26: entries kept on this device until the organisation is active again. */
+  paused?: number;
+  /**
+   * #27: the unit a sync cycle last finished for in this tab, since it started or went offline (every push, pull and
+   * photo upload answered). null after a failed or unfinished cycle. `lastSyncAt` is the end of the last finished one,
+   * kept on the device per unit (`sync.last|<unitId>`), so it is known after a restart, also offline.
+   */
+  syncedUnit?: string | null;
   /** #24 (round 4): the server refused this app version (426); an update is needed before it syncs again. */
   outdated?: boolean;
   /** #24 (round 4): a newer version is active but this screen has unsaved input, so it was not reloaded. */

@@ -36,14 +36,17 @@ export interface Rec<P = unknown> {
   sync: SyncState;
   serverSeq?: number;
   rejectReason?: string;
-  /** #24: a refused entry whose id may be on the server was searched for there and is not (this unit holds no such id). */
+  /** #24: a refused entry whose id may be on the server was searched for there and is not (this unit holds no such id).
+   *  #26: also set on an entry an older app refused with `org_paused` that was checked once and cannot be sent again. */
   reconcileCheckedAt?: string;
   /**
    * #24 (R3-01): an unsent entry this device may not send under the current permissions (it carries a protected field
    * the login may not see, or the login may not add entries). Kept whole and pending; sent when the permission returns.
-   * `heldUnder`: the unit setting's `at` when it was held (a changed setting is checked again). Never sent to the server.
+   * #26: `org_paused`: the organisation is not active; kept whole and pending, sent when it is active again.
+   * `heldUnder`: what it was held under (the unit setting's `at` and view, `org:<status>`, or `refused`); a change is
+   * checked again. Never sent to the server.
    */
-  held?: 'forbidden_price' | 'forbidden_permission';
+  held?: 'forbidden_price' | 'forbidden_permission' | 'org_paused';
   heldUnder?: string;
   photoIds?: string[];
   /** Set when this record replaces an earlier one the UI "edited" (the old one is reversed). */

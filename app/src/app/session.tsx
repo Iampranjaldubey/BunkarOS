@@ -21,7 +21,7 @@ interface SessionContextValue {
   lang: Lang;
   hasUnit: boolean;
   ready: boolean;
-  logout: () => Promise<void>;
+  logout: (opts?: { skipSync?: boolean }) => Promise<void>;
   refreshUnit: () => Promise<void>;
   /** #24: this tab was logged in, and another tab of this browser profile has since logged in as someone else or out. */
   switched: boolean;
@@ -240,10 +240,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage);
   }, [loadFromStorage]);
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (opts?: { skipSync?: boolean }) => {
     // Push this user's pending entries while their token is still valid: after logout nobody else can push
     // them (the server only accepts records from their author). Bounded so logout never hangs.
-    if (typeof navigator === 'undefined' || navigator.onLine) {
+    // #27: the logout guard (app/LogoutGuard.tsx) has already tried, and asked about what is still unsent.
+    if (opts?.skipSync !== true && (typeof navigator === 'undefined' || navigator.onLine)) {
       await Promise.race([syncNow().catch(() => undefined), new Promise((r) => setTimeout(r, 4000))]);
     }
     await clearIdentity(); // #24: every tab of this profile locks; unsent entries stay

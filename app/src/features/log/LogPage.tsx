@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Lock, Undo2 } from 'lucide-react';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Card } from '../../components/ui/Card';
@@ -8,7 +9,7 @@ import { Select, Textarea } from '../../components/ui/Input';
 import { Sheet } from '../../components/ui/Sheet';
 import { EmptyState } from '../../components/ui/Feedback';
 import { useIsDesktop } from '../../components/ui/useIsDesktop';
-import { useRecords, useRefusedCopies } from '../../db/hooks';
+import { useDeviceQueue, useRecords, useRefusedCopies } from '../../db/hooks';
 import { reverse } from '../../db/repo';
 import type { Rec, RecordType, ReversalP } from '../../db/types';
 import { nameMaps } from '../../domain/masters';
@@ -29,6 +30,12 @@ export default function LogPage() {
   const refused = useRefusedCopies(sessionUnit, user?.id ?? null, role); // #24: this device's refused attempt at an entry the server holds
   const isDesktop = useIsDesktop();
   const allowed = useCan();
+  // #27: refused entries (and entries whose photo was refused) this login may see; the server holds none of them.
+  const queue = useDeviceQueue();
+  const refusedItems = useMemo(() => new Map(queue.refused.map((x) => [x.recordId, x])), [queue.refused]);
+  const [params, setParams] = useSearchParams();
+  const onlyRefused = params.get('show') === 'refused';
+  const setOnlyRefused = (on: boolean) => setParams((p) => { const n = new URLSearchParams(p); if (on) n.set('show', 'refused'); else n.delete('show'); return n; }, { replace: true });
   const [filterUser, setFilterUser] = useState('');
   const [filterType, setFilterType] = useState<RecordType | ''>('');
   const [target, setTarget] = useState<Rec | null>(null);
@@ -50,9 +57,10 @@ export default function LogPage() {
   }, [recs, byId]);
   const types = useMemo(() => [...new Set(listed.map((r) => r.type))].sort((a, b) => t(`rec.${a}`).localeCompare(t(`rec.${b}`))), [listed, t]);
   const rows = useMemo(() => {
-    const list = listed.filter((r) => (!filterUser || r.by === filterUser) && (!filterType || r.type === filterType));
-    return [...list].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 300);
-  }, [listed, filterUser, filterType]);
+    const from = onlyRefused ? recs.filter((r) => refusedItems.has(r.id)) : listed;
+    const list = from.filter((r) => (!filterUser || r.by === filterUser) && (!filterType || r.type === filterType));
+    return [...list].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, onlyRefused ? 1000 : 300);
+  }, [listed, recs, refusedItems, onlyRefused, filterUser, filterType]);
 
   const locked = useMemo(() => lockedMonths(recs), [recs]);
   const isLocked = (r: Rec) => isRecordLocked(locked, r);
@@ -82,11 +90,28 @@ export default function LogPage() {
         <option value="">{t('common.all')}</option>
         {[...names.users].map(([id, n]) => <option key={id} value={id}>{n}</option>)}
       </Select>
+      {(onlyRefused || refusedItems.size > 0) && (
+        <label className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-line px-3 text-sm text-ink">
+          <input type="checkbox" checked={onlyRefused} onChange={(e) => setOnlyRefused(e.target.checked)} className="h-5 w-5" data-testid="log-filter-refused" />
+          {t('log.refusedOnly')} <span className="num text-muted">({refusedItems.size})</span>
+        </label>
+      )}
     </div>
   );
   const byName = (id: string) => names.users.get(id) ?? id.slice(0, 8);
   // SPEC-M18: refusals the owner can act on get a sentence; others keep the server's code.
   const reasonText = (code: string) => { const k = `reject.${code}`; const v = t(k); return v === k ? code : v; };
+  const reasonLine = (r: Rec) => {
+    const code = r.rejectReason ?? refused.get(r.id);
+    const photo = (refusedItems.get(r.id)?.photos.length ?? 0) > 0;
+    if (!code && !photo) return null;
+    return (
+      <>
+        {code && <p className="mt-1 text-sm text-given" data-testid="reject-reason">{reasonText(code)}</p>}
+        {photo && <p className="mt-1 text-sm text-given" data-testid="reject-photo">{t('refused.photo')}</p>}
+      </>
+    );
+  };
   const badges = (r: Rec) => {
     const rev = reversedBy.get(r.id);
     return (
@@ -110,6 +135,7 @@ export default function LogPage() {
     <section>
       <PageHeader title={t('log.title')} right={isDesktop ? <><span className="num text-sm text-muted">{t('log.shown', { n: rows.length })}</span>{filters}</> : undefined} />
       {!isDesktop && <div className="mb-3">{filters}</div>}
+      {onlyRefused && <p className="mb-3 rounded-xl border border-given/30 bg-given-soft p-3 text-sm text-given" data-testid="log-refused-note">{t('log.refusedNote')}</p>}
       {rows.length === 0 ? <EmptyState title={t('log.empty')} /> : isDesktop ? (
         <div className="overflow-x-auto rounded-2xl border border-line bg-surface">
           <table className="w-full border-collapse text-base" data-testid="log-table">
@@ -137,7 +163,7 @@ export default function LogPage() {
                       <p className={cn('text-ink', rev && 'text-muted line-through')}>{d.text}</p>
                       <div className="mt-1 flex flex-wrap gap-1.5">{badges(r)}</div>
                       {rev && <p className="mt-1 text-sm text-given">{t('log.reason')}: {rev.payload.reason} — {t('common.by', { name: byName(rev.by) })}</p>}
-                      {(r.rejectReason ?? refused.get(r.id)) && <p className="mt-1 text-sm text-given" data-testid="reject-reason">{reasonText(r.rejectReason ?? refused.get(r.id)!)}</p>}
+                      {reasonLine(r)}
                     </td>
                     <td className="border-b border-line px-4 py-2.5 text-sm text-ink">{byName(r.by)}</td>
                     <td className="border-b border-line px-2 py-1.5 text-right">{undoBtn(r) || lockMark(r)}</td>
@@ -153,7 +179,7 @@ export default function LogPage() {
             const rev = reversedBy.get(r.id);
             const d = describeRecord(r, names, t, lang, byId);
             return (
-              <li key={r.id}>
+              <li key={r.id} data-testid="log-row">
                 <Card className={`flex gap-3 p-3 ${rev ? 'opacity-70' : ''}`}>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -166,7 +192,7 @@ export default function LogPage() {
                       {r.day !== istDay(r.at) && ` (${t('log.day')}: ${formatDay(r.day, lang, 'short')})`}
                     </p>
                     {rev && <p className="mt-1 text-sm text-given">{t('log.reason')}: {rev.payload.reason} — {t('common.by', { name: byName(rev.by) })}</p>}
-                    {(r.rejectReason ?? refused.get(r.id)) && <p className="mt-1 text-sm text-given" data-testid="reject-reason">{reasonText(r.rejectReason ?? refused.get(r.id)!)}</p>}
+                    {reasonLine(r)}
                   </div>
                   <div className="self-start">{undoBtn(r) || lockMark(r)}</div>
                 </Card>

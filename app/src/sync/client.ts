@@ -20,9 +20,9 @@ import { db } from '../db/db';
 import type { Rec, PhotoRow } from '../db/types';
 import type { OrgInfo, SyncResponse, SyncStateView, SyncView } from './types';
 import {
-  addEvidence, canon, captureContext, changeViewTx, ensureUnitState, envelope, hiddenKeys, holdReason, latestSettingRec,
-  liveState, pushPolicy, readIdentity, readUnitState, recoveryOf, sameView, storedCopy, saveUnitStateTx, withoutKeys,
-  HOLD_REASONS, type PushPolicy, type Stale, type SyncContext,
+  addEvidence, canon, captureContext, changeViewTx, ensureUnitState, envelope, hiddenKeys, holdReason, holdStamp, knownOrgStatus, latestSettingRec,
+  liveState, orgStamp, pushPolicy, readIdentity, readUnitState, recoveryOf, sameView, storedCopy, saveUnitStateTx, withoutKeys,
+  HOLD_REASONS, PAUSE_REASON, type PushPolicy, type Stale, type SyncContext,
 } from './state';
 import { getDeviceId } from '../lib/session-store';
 import { setOnLocalWrite } from '../db/repo';
@@ -82,6 +82,8 @@ let state: SyncStateView = {
   authState: 'ok',
 };
 const listeners = new Set<() => void>();
+/** #27: set during a cycle when a pull or a photo upload got no usable answer; the cycle then did not finish. */
+let cycleIncomplete = false;
 
 function setState(patch: Partial<SyncStateView>): void {
   state = { ...state, ...patch };
@@ -267,14 +269,22 @@ function authHeaders(unitId: string, unitKey: string, token?: string): HeadersIn
 }
 
 // ---------------- pending count ----------------
+/** #27: the end of the last finished sync cycle of a unit on this device. */
+const lastSyncKey = (unitId: string) => `sync.last|${encodeURIComponent(unitId)}`;
 async function refreshPending(): Promise<void> {
   try {
     // #24: only this unit's entries (a device that joined another unit keeps the old unit's entries apart).
     const unitId = (await credentials())?.unitId;
     const rows = unitId ? await db.records.where('sync').equals('pending').filter((r) => r.unitId === unitId).toArray() : [];
     const st = unitId ? await readUnitState(unitId) : undefined;
+    const last = unitId ? ((await metaGet<string>(lastSyncKey(unitId))) ?? null) : null;
     // #24: held entries are counted apart (they wait for a permission); recovery is shown before any network check.
-    setState({ pending: rows.filter((r) => !r.held).length, held: rows.filter((r) => r.held).length, recovery: unitId ? recoveryOf(st) : null, resyncing: Boolean(unitId && recoveryOf(st)) });
+    // #26: entries waiting for the organisation are counted apart from those.
+    setState({
+      pending: rows.filter((r) => !r.held).length, held: rows.filter((r) => r.held && r.held !== PAUSE_REASON).length,
+      paused: rows.filter((r) => r.held === PAUSE_REASON).length, lastSyncAt: last,
+      recovery: unitId ? recoveryOf(st) : null, resyncing: Boolean(unitId && recoveryOf(st)),
+    });
   } catch {
     /* ignore — db may not be ready */
   }
@@ -359,6 +369,8 @@ async function pushPendingPhotos(creds: { unitId: string; unitKey: string }, tok
     // 413 too large / 415 wrong type / 409 id owned by another unit or already stored with other bytes (SPEC-M16 §6):
     // the server will never accept this upload, so stop retrying it.
     else if (res.status === 409 || res.status === 413 || res.status === 415) await db.photos.update(photo.id, { sync: 'rejected' });
+    // #27: anything else (a server error, a login problem) leaves the photo waiting and this cycle unfinished.
+    else cycleIncomplete = true;
   }
 }
 
@@ -378,7 +390,7 @@ async function pushPending(
 ): Promise<{ data: SyncResponse; ctx: SyncContext; outcome: Outcome; sent: number }> {
   const ctx = await captureContext(creds.unitId);
   const identity = await readIdentity();
-  const policy = pushPolicy(token && identity && identity.userId === authorId ? identity.role : null, await readUnitState(creds.unitId), await latestSettingRec(creds.unitId));
+  const policy = pushPolicy(token && identity && identity.userId === authorId ? identity.role : null, await readUnitState(creds.unitId), await latestSettingRec(creds.unitId), await knownOrgStatus());
   // Push in the order the entries were written. The index returns them by random id, and the server applies a
   // batch in order: an unlock must come before the reversal it allows, a reversal before the payment that replaces it.
   const allPending: Rec[] = (await db.records.where('sync').equals('pending').toArray())
@@ -403,7 +415,7 @@ async function pushPending(
 /** Held entries of this author that the current permissions would now let go. */
 async function releasableHeld(unitId: string, token: string | undefined, authorId: string): Promise<boolean> {
   const identity = await readIdentity();
-  const policy = pushPolicy(token && identity && identity.userId === authorId ? identity.role : null, await readUnitState(unitId), await latestSettingRec(unitId));
+  const policy = pushPolicy(token && identity && identity.userId === authorId ? identity.role : null, await readUnitState(unitId), await latestSettingRec(unitId), await knownOrgStatus());
   const held = (await db.records.where('sync').equals('pending').toArray()).filter((r) => r.unitId === unitId && r.by === authorId && r.held);
   return held.some((r) => !holdReason(r, policy));
 }
@@ -414,14 +426,14 @@ function outbound(r: Rec): Rec {
 }
 /** Set or clear held marks in one transaction, only on entries still pending and unchanged. */
 async function markHeld(ctx: SyncContext, entries: Rec[], policy: PushPolicy): Promise<void> {
-  const changes = entries.map((r) => [r, holdReason(r, policy)] as const).filter(([r, why]) => (r.held ?? null) !== (why ?? null) || (why && r.heldUnder !== policy.stamp));
+  const changes = entries.map((r) => [r, holdReason(r, policy)] as const).filter(([r, why]) => (r.held ?? null) !== (why ?? null) || (why && r.heldUnder !== holdStamp(why, policy)));
   if (!changes.length) return;
   await db.transaction('rw', db.records, db.meta, async () => {
     if (typeof (await liveState(ctx)) === 'string') return;
     for (const [r, why] of changes) {
       const local = await db.records.get(r.id);
       if (!local || local.sync !== 'pending' || canon(local) !== canon(r)) continue;
-      if (why) await db.records.put({ ...local, held: why, heldUnder: policy.stamp });
+      if (why) await db.records.put({ ...local, held: why, heldUnder: holdStamp(why, policy) });
       else { const { held: _h, heldUnder: _u, ...rest } = local; await db.records.put(rest as Rec); }
     }
   });
@@ -461,10 +473,10 @@ const ORG_KEY = 'bunkar.org';
 /** Keep the platform's word on industry, modules and status; the screens follow it. */
 export async function applyOrg(org: OrgInfo | undefined): Promise<void> {
   if (!org || typeof org.industry !== 'string' || !org.modules) return;
-  const cur = state.org;
-  if (cur && JSON.stringify(cur) === JSON.stringify(org)) return;
-  await metaSet(ORG_KEY, org);
-  setState({ org });
+  // #26: what is stored decides (another tab, or a test, may have changed it); the pause holds entries by it.
+  const stored = await metaGet<OrgInfo>(ORG_KEY);
+  if (!stored || JSON.stringify(stored) !== JSON.stringify(org)) await metaSet(ORG_KEY, org);
+  if (!state.org || JSON.stringify(state.org) !== JSON.stringify(org)) setState({ org });
 }
 /** #24: apply the organisation from an answer only while the device is still on the unit it was asked for. */
 async function applyOrgFor(ctx: SyncContext, org: OrgInfo | undefined): Promise<void> {
@@ -540,6 +552,12 @@ async function applyAnswer(ctx: SyncContext, sent: Rec[], data: SyncResponse, po
       const k = known.get(id);
       if (HOLD_REASONS.has(reason) && !k) {
         if (local && unchanged) await db.records.put({ ...local, held: reason as Rec['held'], heldUnder: stamp });
+        continue;
+      }
+      // #26: the server stores nothing while the organisation is not active; it decides this only for ids it does not
+      // hold, and the answer's `org` comes from the same locked row. Kept whole until the status this device knows changes.
+      if (reason === PAUSE_REASON && !k) {
+        if (local && unchanged) await db.records.put({ ...local, held: PAUSE_REASON, heldUnder: orgStamp(data.org?.status) });
         continue;
       }
       if (k) {
@@ -618,7 +636,7 @@ async function pull(creds: { unitId: string; unitKey: string }, token: string | 
   });
   if (res.status === 401) await throwFor401(res);
   if (res.status === 426) throw new ClientOutdatedError();
-  if (!res.ok) return null;
+  if (!res.ok) { cycleIncomplete = true; return null; } // #27: this cycle did not get every page
   return (await res.json()) as SyncResponse;
 }
 
@@ -694,6 +712,7 @@ export async function syncNow(): Promise<void> {
 async function syncCycle(): Promise<void> {
   if (running) return;
   running = true;
+  cycleIncomplete = false;
   setState({ syncing: true });
   try {
     const creds = await credentials();
@@ -706,7 +725,7 @@ async function syncCycle(): Promise<void> {
     await ensureUnitState(creds.unitId);
     await refreshPending();
     if (isBrowser && typeof navigator !== 'undefined' && !navigator.onLine) {
-      setState({ online: false, syncing: false });
+      setState({ online: false, syncing: false, syncedUnit: null });
       return;
     }
 
@@ -747,22 +766,31 @@ async function syncCycle(): Promise<void> {
     // uploads on a slow connection; every still-pending photo is (re)tried each cycle.
     await pushPendingPhotos(creds, token);
 
-    backoff = BACKOFF_BASE_MS;
     await clearOutdated();
-    setState({ online: true, authState: 'ok', error: null, lastSyncAt: new Date().toISOString() });
+    if (cycleIncomplete) {
+      // #27: a pull page or a photo upload got no usable answer. Entries stay as they are; this is not a finished
+      // sync, so the badge does not say synced and the last finished time stays.
+      backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
+      setState({ online: true, authState: 'ok', error: 'sync_incomplete', syncedUnit: null });
+      return;
+    }
+    backoff = BACKOFF_BASE_MS;
+    const at = new Date().toISOString();
+    if ((await credentials())?.unitId === creds.unitId) await metaSet(lastSyncKey(creds.unitId), at);
+    setState({ online: true, authState: 'ok', error: null, lastSyncAt: at, syncedUnit: creds.unitId });
   } catch (err) {
     if (err instanceof ClientOutdatedError) {
       await markOutdated();
       backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
-      setState({ online: true, error: 'client_outdated' });
+      setState({ online: true, error: 'client_outdated', syncedUnit: null });
     } else if (err instanceof NeedsLoginError) {
       // Stale/absent token: drop it and ask the user to log in again when online.
       await clearToken();
-      setState({ online: true, authState: 'needs_login' });
+      setState({ online: true, authState: 'needs_login', syncedUnit: null });
     } else {
       const message = err instanceof Error ? err.message : 'sync_error';
       backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
-      setState({ error: message });
+      setState({ error: message, syncedUnit: null });
     }
   } finally {
     await refreshPending();
@@ -813,7 +841,7 @@ export function startAutoSync(): () => void {
     setState({ online: true });
     void syncNow();
   };
-  const onOffline = () => setState({ online: false });
+  const onOffline = () => setState({ online: false, syncedUnit: null });
 
   window.addEventListener('online', onOnline);
   window.addEventListener('offline', onOffline);

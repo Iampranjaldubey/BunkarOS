@@ -29,3 +29,11 @@ export function redact(recs: Rec[], seesPrices: boolean): Rec[] {
 export async function redactForViewer(unitId: string, role: Role | null, recs: Rec[]): Promise<Rec[]> {
   return redact(recs, await viewerSeesPrices(unitId, role));
 }
+/**
+ * #27: an entry the server refused exists on this device only. It is shown to its author and the owner, never to
+ * another operator (refused attempts kept as evidence follow the same rule, sync/state.ts `evidenceReasons`).
+ */
+export function hideOthersRefused(recs: Rec[], userId: string | null, role: Role | null): Rec[] {
+  if (role === 'owner') return recs;
+  return recs.filter((r) => r.sync !== 'rejected' || (userId !== null && r.by === userId));
+}

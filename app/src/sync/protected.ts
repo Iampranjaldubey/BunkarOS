@@ -16,6 +16,8 @@ export const PROTECTED_TYPES: ReadonlySet<string> = new Set(Object.keys(PROTECTE
 const PIN_FIELDS = ['pinHash', 'pinSalt'];
 /** Fields a stored (not pending) copy must not hold under this view: PIN fields always (SPEC-M11), protected ones while hidden. */
 export const hiddenKeys = (type: string, view: SyncView): string[] => [...(type === 'user' ? PIN_FIELDS : []), ...(view.seePrices ? [] : protectedFieldsOf(type))];
+/** #26: every field this app may have removed from a stored or refused copy of a record of this type. */
+export const strippableFields = (type: string): string[] => hiddenKeys(type, { seePrices: false });
 /** Does this payload carry a value in a protected field? */
 export function carriesProtected(type: string, payload: unknown): boolean {
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) return false;

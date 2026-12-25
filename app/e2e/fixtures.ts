@@ -62,11 +62,16 @@ export async function loginAs(page: Page, name: string, pin: string) {
   await expect(page).toHaveURL(/\/home$/);
 }
 
-/** Log out: side menu on desktop, the "More" page on phones. */
+/** Log out: side menu on desktop, the "More" page on phones. #27: when this login has unsent entries, the app warns
+ *  first; this helper answers "log out anyway" (the entries stay on the device). */
 export async function logout(page: Page) {
   if (isDesktop(page)) await page.getByTestId('side-logout').click();
   else { await page.goto('/more'); await page.getByRole('button', { name: /लॉग आउट/ }).click(); }
-  await expect(page).toHaveURL(/\/login/);
+  const anyway = page.getByTestId('logout-anyway');
+  await expect(async () => {
+    if (await anyway.isVisible()) await anyway.click();
+    await expect(page).toHaveURL(/\/login/, { timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 /** Owner changes a monthly worker's salary from the worker page (SPEC-M16 AC1: a paid month must not move). */
@@ -138,6 +143,8 @@ export async function pickPhoto(page: Page) {
   await expect(page.getByTestId('photo-thumb')).toBeVisible();
 }
 export async function synced(page: Page) { await expect(page.getByText('सिंक हो गया').first()).toBeVisible({ timeout: 20_000 }); }
+/** #27: a sync of this unit finished in this tab, while something (a refusal, another login's entry) is still shown. */
+export async function syncDone(page: Page) { await expect(page.getByTestId('sync-badge').first()).toHaveAttribute('data-ok', '1', { timeout: 20_000 }); }
 /** Wait until no record is pending on this device; return the refused ones as "type reason" strings (expect []). */
 export async function settled(page: Page): Promise<string[]> {
   await expect.poll(async () => (await localRecords(page)).filter((r) => r.sync === 'pending').length, { timeout: 25_000 }).toBe(0);

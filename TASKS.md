@@ -142,3 +142,21 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 87 | — | Verify | DONE | Vitest 163/163 · typecheck 0 · lint 0 errors / 54 warnings · build OK (scratch) · full Playwright 89 passed, 2 skipped (30, 32), then 30 and 32 with scratch builds 2/2 · e2e 33 10/10 ×3 |
 | 88 | — | Hindi and Hinglish proofreading of `i18n/truth.*.ts` (#9) | TODO | |
 | 89 | — | Commit, push, PR `Fixes #26, #27, #28` (after #25) | TODO | waits for independent approval |
+
+## Round 12 — Sprint 3: historical figures (#30, #31, #32, #33; owner 2026-12-26; branch `fix/30-33-history` from 4d39a21, not committed)
+| # | Spec | Deliverable | Status | Evidence |
+|---|---|---|---|---|
+| 90 | H-001 | Issues #30 (rates and payroll settings), #31 (deactivated workers and materials), #32 (orders as of the month), #33 (item unit); deferred #34, #35, #36 (Sprint 4), #37 (Sprint 9) | DONE | GitHub issues |
+| 91 | H-001 | #30: pay fields and payroll settings in force for the month (`domain/history.ts`); every wage screen, the worker page (`workerVersions`) and the export; locked-month guard on device and server (`server/history.mjs`) | DONE | history.test 23 incl. export; server history.test 3/3; e2e 34 |
+| 92 | H-001 | #31: `workersForMonth`, `itemsForMonth`; Home advances over every worker; lock eligibility counts unpaid deactivated workers | DONE | as above |
+| 93 | H-001 | #32: month summary from the month's rows; order quantity, price, due date as of the month end | DONE | as above |
+| 94 | H-001 | #33: unit fixed after the first movement (form, `addRecord`, server `unit_locked`) | DONE | as above |
+| 95 | — | Verify | DONE | Vitest 186/186 · server 95/95 · typecheck 0 · lint 0 errors / 54 warnings · build OK (scratch) · full Playwright 91 passed, 2 skipped, then 30 and 32 with scratch builds 2/2 |
+| 96 | — | Hindi and Hinglish proofreading of `i18n/history.*.ts` (#9) | TODO | |
+| 97 | — | Commit, push, PR `Fixes #30, #31, #32, #33` (after #29) | TODO | waits for independent approval |
+| 98 | H-001 | Resolved before review: before the first recorded version a month uses the first recorded version (end of its first day), for workers, settings and orders; a new worker joining on or before a locked month's end is refused | DONE | history.test 4 cases failed before; affected Vitest 97/97, server 36/36, e2e 03, 10, 11, 13, 34 16/16 |
+| 99 | H-001 | Fallback is the actual first recorded version (earliest day, then earliest entry), for workers, settings and orders; no same-day exception | DONE | history.test 1 failed before, 22/22 after; server history.test 3/3; e2e 34 2/2 |
+| 100 | — | #38 option A: e2e 03 and 10 record the previous month's rules explicitly (`setMonthRules`), assertions unchanged | DONE | e2e 03, 10, 34 8/8 (phone and desktop) |
+| 101 | H-001 | Fallback months flagged (wage sheet, pay screen, month report, Excel Summary, worker page); owner-only payment (`owner_review`, device and server) | DONE | Vitest 4 failed before, 107/107 after; server history 4/4, permissions 6/6 |
+| 102 | — | #39: owner-recorded payroll rules for months before setup | LATER | Sprint 8 |
+| 103 | H-001 | Release blocker (review by Sol): a joining-date edit or its undo could change a locked month (daily ₹400: November ₹2,000 → ₹800); `workerSignature` now includes the joining day inside the month | DONE | Vitest 3 failed before, 32/32 after; server history 1 failed before, history + rules 12/12; e2e 34 failed before, 4/4 after (phone and desktop) |

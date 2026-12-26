@@ -120,7 +120,7 @@ export default function SettingsPage() {
       <Card className="mb-4 lg:mb-0">
         <CardTitle>{t('settings.unit')}</CardTitle>
         <Field label={t('setup.unitName')}>{({ id }) => <Input id={id} value={unitName} disabled={!isOwner} onChange={(e) => setUnitName(e.target.value)} />}</Field>
-        <Field label={t('settings.workingDays')} hint={t('settings.workingDaysHint')}>
+        <Field label={t('settings.workingDays')} hint={`${t('settings.workingDaysHint')} ${t('rules.fromMonth')}`}>
           {({ id }) => <Input id={id} inputMode="numeric" value={workingDays} disabled={!isOwner} onChange={(e) => setWorkingDays(e.target.value.replace(/\D/g, ''))} className="num" />}
         </Field>
         <Field label={t('settings.photoAbove')}>{({ id }) => <Input id={id} inputMode="numeric" value={photoAbove} disabled={!isOwner} onChange={(e) => setPhotoAbove(e.target.value.replace(/[^\d]/g, ''))} className="num" />}</Field>

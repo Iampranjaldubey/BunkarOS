@@ -6,7 +6,8 @@ import { getUnit, insertUnit, getRecordById, insertRecord, recordsSince, userRec
   activeWorkerLink, createWorkerLink, revokeWorkerLinks, getWorkerLink, adminUnits, publicRec, stockBalances,
   withUnit, withAdmin, insertInvitedUnit, createInvite, cancelInvites, findInvite, claimInvite, latestInvite, setOrgFields,
   addPlatformEvent, platformEvents, adminUsage,
-  latestSetting, latestByEntity, correctionHistory, PRICE_FIELDS, lockUnitForWrite, recordsByIds } from './db.mjs';
+  latestSetting, latestByEntity, correctionHistory, PRICE_FIELDS, lockUnitForWrite, recordsByIds, historyRows, workerVersions, reversedTargetIds } from './db.mjs';
+import { historyState, applyHistory } from './history.mjs';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { replayProblem, submissionDigest } from './replay.mjs';
 import { hashUnitKey, verifyUnitKey } from './auth.mjs';
@@ -315,6 +316,8 @@ async function syncUnit(db, req, keyUnit, body) {
       else { const local = incoming.find((x) => x?.id === r.payload.targetId); if (local) ctx.targets.set(r.payload.targetId, local); }
     }
   }
+  // Sprint 3 (#30, #33, H-001): worker, setting and item versions and which items have moved, when this push may change them or pays a month.
+  if (incoming.some((r) => ['worker', 'setting', 'item', 'reversal', 'wage_payment'].includes(r?.type))) ctx.history = historyState(await historyRows(db, unitId), await reversedTargetIds(db, unitId));
   if (incoming.some((r) => r?.type === 'worker')) {
     const rows = await recordsOfType(db, unitId, 'worker');
     const latest = new Map();
@@ -380,6 +383,7 @@ async function syncUnit(db, req, keyUnit, body) {
       const undone = ctx.stock && target ? stockMove(target) : null;
       if (undone) ctx.stock.set(undone.itemId, (ctx.stock.get(undone.itemId) ?? 0) - undone.delta);
     }
+    applyHistory(ctx.history, toCheck, rec.type === 'reversal' ? ctx.targets?.get(rec.payload.targetId) : undefined);
     if (rec.type === 'user') batchUsers.set(toCheck.payload.entityId, toCheck.payload);
     if (catalogue) {
       applyCatalogue(catalogue, toCheck, 1);
@@ -507,12 +511,14 @@ async function handleWorkerData(db, req, res, token) {
   if (!link) return sendError(res, 404, 'not_found', req);
   if (link.revoked_at) return sendError(res, 410, 'revoked', req);
   const unit = await getUnit(db, link.unit_id);
-  const { worker, records } = await withUnit(db, link.unit_id, async (u) => ({ worker: await latestWorker(u, link.unit_id, link.worker_id), records: await workerRecords(u, link.unit_id, link.worker_id) }));
+  const { worker, records, versions } = await withUnit(db, link.unit_id, async (u) => ({ worker: await latestWorker(u, link.unit_id, link.worker_id), records: await workerRecords(u, link.unit_id, link.worker_id), versions: await workerVersions(u, link.unit_id, link.worker_id) }));
   if (!unit || !worker) return sendError(res, 404, 'not_found', req);
   const { accessCode: _hidden, ...safeWorker } = worker; // never expose the code on the public page
+  // #30: this worker's earlier versions, so each month uses the rate in force then; never the access code.
+  const workerVersionsSafe = versions.map((r) => { const { accessCode: _c, ...payload } = r.payload ?? {}; return { ...r, payload }; });
   let ownerPhone = '';
   for (const r of records) if (r.type === 'setting' && typeof r.payload?.ownerPhone === 'string') ownerPhone = r.payload.ownerPhone;
-  return sendJson(res, 200, { ok: true, unitName: unit.name, shopCode: await ensureShortCode(db, unit.unit_id), ownerPhone, worker: safeWorker, workerId: link.worker_id, records, org: orgOf(unit), fetchedAt: new Date().toISOString() }, req);
+  return sendJson(res, 200, { ok: true, unitName: unit.name, shopCode: await ensureShortCode(db, unit.unit_id), ownerPhone, worker: safeWorker, workerId: link.worker_id, records, workerVersions: workerVersionsSafe, org: orgOf(unit), fetchedAt: new Date().toISOString() }, req);
 }
 
 // ---------- SPEC-M09: platform admin ----------

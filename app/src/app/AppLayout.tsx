@@ -8,7 +8,7 @@ import { SideNav, useNavCollapsed } from '../components/ui/SideNav';
 import { useIsDesktop } from '../components/ui/useIsDesktop';
 import { Skeleton } from '../components/ui/Feedback';
 import { useDeviceQueue, useRecords } from '../db/hooks';
-import { addRecord, LocalSaveError, StaleTabError, WriteBlockedError } from '../db/repo';
+import { addRecord, HistoryLockedError, LocalSaveError, StaleTabError, WriteBlockedError } from '../db/repo';
 import { markRefusedSeen } from '../db/queue';
 import { Button } from '../components/ui/Button';
 import { LogoutGuard } from './LogoutGuard';
@@ -68,6 +68,7 @@ function Layout() {
       if (ev.reason instanceof WriteBlockedError) { ev.preventDefault(); toast.show(t('recovery.blocked'), 'error'); }
       else if (ev.reason instanceof StaleTabError) { ev.preventDefault(); toast.show(t('session.switched'), 'error'); void refreshUnit(); }
       else if (ev.reason instanceof LocalSaveError) { ev.preventDefault(); toast.show(t('save.failed'), 'error'); } // #28: the form keeps what was typed
+      else if (ev.reason instanceof HistoryLockedError) { ev.preventDefault(); toast.show(t(`history.${ev.reason.reason}`), 'error'); } // Sprint 3: nothing stored
     };
     window.addEventListener('unhandledrejection', onRejection);
     return () => window.removeEventListener('unhandledrejection', onRejection);

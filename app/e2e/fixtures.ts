@@ -192,6 +192,18 @@ export async function injectPending(page: Page, type: string, payload: Record<st
     return rec.id;
   }, { type, payload, day });
 }
+/**
+ * H-001 (#38): record the unit's payroll rules for a past month as they were then: a setting dated on the month's 1st,
+ * copying the current setting and changing only `rules`. A rule changed in Settings today applies from this month, and a
+ * month before the unit's first recorded setting would otherwise use it as a fallback. Waits until the server has it.
+ */
+export async function setMonthRules(page: Page, month: string, rules: { overtimeEnabled?: boolean; offDayPolicy?: 'none' | 'sundays' | 'sundays_and_holidays'; workingDaysPerMonth?: number }) {
+  const settings = (await localRecords(page)).filter((r) => r.type === 'setting' && r.sync !== 'rejected') as unknown as { at: string; payload: Record<string, unknown> }[];
+  const latest = settings.reduce((a, b) => (b.at >= a.at ? b : a));
+  await injectPending(page, 'setting', { ...latest.payload, ...rules }, `${month}-01`);
+  await page.goto('/home');
+  expect(await settled(page)).toEqual([]);
+}
 /** A large noisy PNG (worst case for JPEG size): proves the app shrinks every photo to ≤ 1280 px and ≤ 300 KB. */
 export function noisyPng(width = 2400, height = 1600): Buffer {
   const crc32 = (zlib as unknown as { crc32: (b: Buffer) => number }).crc32;

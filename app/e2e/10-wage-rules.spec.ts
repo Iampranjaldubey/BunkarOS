@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import ExcelJS from 'exceljs';
-import { setupAndLogin, istPrevMonth, attRow, markRadio, setOvertime, setPolicy, synced, type Mark, pickPhoto } from './fixtures';
+import { setupAndLogin, istPrevMonth, attRow, markRadio, setOvertime, setPolicy, synced, type Mark, pickPhoto, setMonthRules } from './fixtures';
 
 const inr = (rupees: number) => `₹${rupees.toLocaleString('en-IN')}`;
 async function markDay(page: Page, name: string, day: string, st: Mark) {
@@ -37,10 +37,13 @@ test('unit rules: defaults, and overtime hidden on all 8 screens while off', asy
   await expect(page.getByTestId('operators-card').getByRole('switch')).toHaveCount(4);
   await expect(page.getByTestId('perm-seeWages')).toHaveCount(0);
 
+  // H-001 (#38): the previous month, used below, has the same rules recorded for it (overtime off).
+  const { d, month } = istPrevMonth();
+  await setMonthRules(page, month, { overtimeEnabled: false });
+
   // 1. Worker form: no overtime rate; the new worker gets otRatePaise 0 (SPEC-M02 AC5).
   await page.goto('/workers/new');
   await expect(page.getByLabel(/ओवरटाइम रेट/)).toHaveCount(0);
-  const { d, month } = istPrevMonth();
   await addWorker(page, 'Rafiq', 'monthly', 12000, d(1));
   const stored = await page.evaluate(async () => {
     const req = indexedDB.open('bunkar-mvp');
@@ -102,6 +105,7 @@ test('unit rules: defaults, and overtime hidden on all 8 screens while off', asy
 
   // Overtime on → the stepper, column, form field and month column come back (SPEC-M13 AC2).
   await setOvertime(page, true);
+  await setMonthRules(page, month, { overtimeEnabled: true }); // and for the previous month, whose report is checked below
   await page.goto('/workers/new');
   await expect(page.getByLabel(/ओवरटाइम रेट/)).toBeVisible();
   await page.goto('/attendance');
@@ -143,6 +147,7 @@ test('off-day policy: none / Sundays / Sundays and holidays change the daily wor
   } as const;
   for (const policy of ['none', 'sundays', 'sundays_and_holidays'] as const) {
     await setPolicy(page, policy);
+    await setMonthRules(page, month, { offDayPolicy: policy }); // H-001 (#38): the policy recorded for the month paid
     await page.goto('/wages');
     await page.getByTestId('month-picker').getByRole('button', { name: 'वापस' }).click();
     await page.getByText('Guddu').first().click();

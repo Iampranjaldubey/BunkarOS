@@ -1,16 +1,17 @@
 import { test, expect, type Page } from '@playwright/test';
-import { setupAndLogin, istPrevMonth, attRow, attList, markRadio, setSalary, setOvertime, pickPhoto } from './fixtures';
+import { setupAndLogin, istPrevMonth, attRow, attList, markRadio, setSalary, setOvertime, pickPhoto, setMonthRules } from './fixtures';
 
 /**
  * SPEC-M02 AC1 on the real screens: ₹12,000, 2 absent, 1 half, 3h OT @ ₹58, ₹1,000 advance → paid ₹10,020.
  * Runs in the previous IST month so the four marked days are always in the past (works on the 1st of a month too).
  */
 test('advance → attendance → wage sheet → pay → slip → lock month', async ({ page }) => {
-  const { d } = istPrevMonth();
+  const { d, month } = istPrevMonth();
   const goPrevMonth = async (p: Page) => p.getByTestId('month-picker').getByRole('button', { name: 'वापस' }).click();
 
   await setupAndLogin(page);
   await setOvertime(page, true); // AC1 has overtime; D-001 default is off
+  await setMonthRules(page, month, { overtimeEnabled: true }); // H-001 (#38): the same rule recorded for the month paid below
   await page.goto('/workers/new');
   await page.getByLabel(/^नाम/).fill('Rafiq');
   await page.getByLabel(/^फ़ोन/).fill('9876501234');
@@ -48,12 +49,14 @@ test('advance → attendance → wage sheet → pay → slip → lock month', as
     await expect(page).toHaveURL(/\/wages\/\d{4}-\d{2}\//);
   };
   await setOvertime(page, false);
+  await setMonthRules(page, month, { overtimeEnabled: false });
   await openPay();
   await expect(page.getByTestId('wage-paid')).toHaveText('₹9,846');
   await expect(page.getByTestId('wage-counts')).not.toContainText('OT');
   await expect(page.getByTestId('wage-lines')).not.toContainText('ओवरटाइम');
   // Overtime on again → AC1: the same hours are paid, ₹10,020.
   await setOvertime(page, true);
+  await setMonthRules(page, month, { overtimeEnabled: true });
   await openPay();
   await expect(page.getByTestId('wage-paid')).toHaveText('₹10,020');
   await expect(page.getByText(/ग़ैरहाज़िरी \(2 दिन\)/).first()).toBeVisible();

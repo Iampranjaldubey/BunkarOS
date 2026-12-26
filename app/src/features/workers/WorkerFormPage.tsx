@@ -113,7 +113,7 @@ function WorkerForm({ id }: { id?: string }) {
                 options={[{ value: 'monthly', label: t('worker.payType.monthly') }, { value: 'daily', label: t('worker.payType.daily') }, { value: 'piece', label: t('worker.payType.piece') }]} />
               {ratesDisabled && <p className="mt-1 text-sm text-muted">{t('worker.rateLocked')}</p>}
             </div>
-            <Field label={amountLabel} required error={errors.amount} hint={payType === 'monthly' && amountPaise > 0 ? t('worker.perDay', { amount: formatINR(Math.round(amountPaise / wd)) }) : undefined}>
+            <Field label={amountLabel} required error={errors.amount} hint={[payType === 'monthly' && amountPaise > 0 ? t('worker.perDay', { amount: formatINR(Math.round(amountPaise / wd)) }) : '', existing && !ratesDisabled ? t('worker.rateFromMonth') : ''].filter(Boolean).join(' ') || undefined}>
               {({ id, describedBy, invalid }) => <Input id={id} inputMode="decimal" value={amount} disabled={ratesDisabled} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={(e) => { touch('pay'); setAmount(e.target.value.replace(/[^\d.]/g, '')); }} className="num text-xl" />}
             </Field>
             {rules.overtimeEnabled && <Field label={t('worker.otRate')} hint={payType !== 'piece' ? `${t('worker.otHint')} = ${formatINR(defaultOt)}` : undefined}>

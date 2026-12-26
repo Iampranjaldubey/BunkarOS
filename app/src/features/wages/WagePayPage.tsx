@@ -18,7 +18,9 @@ import { useToast } from '../../components/ui/Toast';
 import { useRecords } from '../../db/hooks';
 import { addRecord, reverse } from '../../db/repo';
 import type { DeductionLine, PayMode, ReversalP, WageLineKey, WagePaymentP } from '../../db/types';
-import { listWorkers, getSettings } from '../../domain/masters';
+import { getSettings } from '../../domain/masters';
+import { workerForMonth, settingsForMonth, settingsFallbackFrom } from '../../domain/history';
+import { unitRules } from '../../domain/settings';
 import { wageInputsFor, computeGross, settle, paidView, liveView, buildSnapshot, overrideError, type OverrideMap, type WageLine } from '../../domain/wage';
 import { wageLineText, wageLineTone, signedINR, slipContent, slipText, lineKeyName } from './lines';
 import { SlipPaper } from './SlipPaper';
@@ -43,7 +45,10 @@ export default function WagePayPage() {
   const rules = useUnitRules();
   const allowed = useCan();
   const settings = useMemo(() => getSettings(recs), [recs]);
-  const worker = useMemo(() => listWorkers(recs, false).find((w) => w.entityId === workerId), [recs, workerId]);
+  // #30: the pay fields and payroll settings in force for this month; names and the slip's switches are today's.
+  const worker = useMemo(() => workerForMonth(recs, workerId, month), [recs, workerId, month]);
+  const monthSettings = useMemo(() => settingsForMonth(recs, month), [recs, month]);
+  const monthOt = useMemo(() => unitRules(monthSettings).overtimeEnabled, [monthSettings]);
   const payment = useMemo(() => recsOfType<WagePaymentP>(recs, 'wage_payment').find((r) => r.payload.workerId === workerId && r.payload.month === month), [recs, workerId, month]);
   // SPEC-M14: a payment for this worker-month that was reversed → paying again needs a correction reason.
   const hadReversed = useMemo(() => {
@@ -67,7 +72,7 @@ export default function WagePayPage() {
   if (!worker) return <EmptyState title={t('common.empty')} />;
   const isOwner = allowed('wage.override');
   const canPay = allowed('wage.pay');
-  const inputs = wageInputsFor(recs, worker, month, settings);
+  const inputs = wageInputsFor(recs, worker, month, monthSettings);
   const breakdown = computeGross(inputs);
   const outstanding = advanceBalance(recs, workerId); // nothing paid yet for this month when the form is used
   const live = settle(breakdown, deductions, outstanding, recover === null ? undefined : rupeesToPaise(Number(recover) || 0), overrides);
@@ -75,10 +80,13 @@ export default function WagePayPage() {
   const view = payment ? paidView(payment.payload) : liveView(inputs, breakdown, live);
   const balanceAfter = view.balanceAfterPaise ?? advanceBalance(recs, workerId);
   const negativeNet = !payment && live.netPaise < 0;
+  // H-001 (#38): before the unit's first recorded setting the figures use it as a fallback: not checked, the owner reviews and pays.
+  const fallbackFrom = payment ? undefined : settingsFallbackFrom(recs, month);
+  const needsOwner = Boolean(fallbackFrom) && !isOwner;
   const unmarked = monthAttendance(recs, workerId, month, monthDays(month).at(-1)! <= todayIST() ? monthDays(month).at(-1)! : todayIST(), settings).unmarked;
   const limit = settings?.photoRequiredAbovePaise ?? 200_000;
   const needPhoto = !payment && live.paidPaise > limit;
-  const showOt = rules.overtimeEnabled || view.otPaise !== 0;
+  const showOt = monthOt || view.otPaise !== 0;
 
   const addDeduction = () => {
     const p = rupeesToPaise(Number(dAmount) || 0);
@@ -105,7 +113,7 @@ export default function WagePayPage() {
 
   const pay = async () => {
     setErr('');
-    if (!canPay) return;
+    if (!canPay || needsOwner) return;
     if (locked) { setErr(t('valid.locked')); return; }
     if (negativeNet) { setErr(t('wages.negativeNet')); return; }
     if (hadReversed && !correction.trim()) { setErr(t('wages.correctionHint')); return; }
@@ -133,7 +141,7 @@ export default function WagePayPage() {
 
   // ---- slip (D-003): the same content for the A4 page and the WhatsApp text ----
   const slip = slipContent({
-    view, sections: rules.slip, t, overtimeEnabled: rules.overtimeEnabled,
+    view, sections: rules.slip, t, overtimeEnabled: monthOt,
     business: settings?.unitName ?? '', worker: worker.name, month: formatMonth(month, lang),
     mode: payment?.payload.mode, payDayText: payment ? formatDay(payment.day, lang, 'medium') : undefined,
   });
@@ -190,6 +198,7 @@ export default function WagePayPage() {
         {view.lines.map(lineRow)}
         <div className="flex items-center justify-between border-t-2 border-line-strong pt-3 pb-1"><dt className="text-lg font-medium text-ink">{payment ? t('wages.paid') : t('wages.net')}</dt><dd className="num font-display text-4xl font-medium text-ink" data-testid="wage-paid">{formatINR(view.paidPaise)}</dd></div>
       </dl>
+      {fallbackFrom && <p role="status" className="mb-3 rounded-xl border border-warn/30 bg-warn-soft px-4 py-2.5 text-sm font-medium text-warn" data-testid="fallback-rules">{`${t('history.fallback', { day: formatDay(fallbackFrom, lang, 'medium') })}${needsOwner ? ` ${t('history.ownerPays')}` : ''}`}</p>}
       {negativeNet && <p role="alert" className="mb-2 rounded-lg bg-given-soft px-3 py-1.5 text-sm font-medium text-given" data-testid="negative-net">{t('wages.negativeNet')} ({signedINR(live.netPaise)})</p>}
       <p className="text-sm text-muted">{t('wages.afterRecover')}: <span className="num font-medium text-ink" data-testid="wage-balance-after">{formatINR(balanceAfter)}</span></p>
       {payment?.payload.correctionReason && <p className="mt-1 text-sm text-muted">{t('log.correction', { reason: payment.payload.correctionReason })}</p>}
@@ -239,7 +248,7 @@ export default function WagePayPage() {
       )}
       <PhotoCapture label={needPhoto ? `${t('common.photo')} — ${t('wages.photoHint')}` : t('common.photo')} required={needPhoto} value={photoId} onChange={setPhotoId} onBusyChange={setPhotoBusy} />
       {err && <p role="alert" className="mb-2 text-sm font-medium text-given">{err}</p>}
-      <Button block size="xl" disabled={busy || photoBusy || locked || negativeNet || !canPay || (hadReversed && !correction.trim())} onClick={() => void pay()}>{t('wages.confirm')} · {formatINR(live.paidPaise)}</Button>
+      <Button block size="xl" disabled={busy || photoBusy || locked || negativeNet || !canPay || needsOwner || (hadReversed && !correction.trim())} onClick={() => void pay()}>{t('wages.confirm')} · {formatINR(live.paidPaise)}</Button>
     </Card>
   );
 

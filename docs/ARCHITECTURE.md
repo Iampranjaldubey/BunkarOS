@@ -146,7 +146,7 @@ Tests and the e2e harness use their own Postgres schema (`PGSCHEMA`); `PG_RESET=
 | `POST /api/worker-links`, `POST /api/worker-links/revoke` | owner or staff token | Create / revoke a worker-page link. |
 | `GET /api/w/shop/:code` | public, rate-limited | Unit name and active worker names for the join screen. |
 | `POST /api/w/claim` | public, rate-limited | Shop code + worker + 4-digit code → worker-page token. |
-| `GET /api/w/:token` | public, rate-limited | That worker's records only (attendance, pieces, advances, payments, reversals, locks, settings). 410 when revoked. Never returns the access code. |
+| `GET /api/w/:token` | public, rate-limited | That worker's records only (attendance, pieces, advances, payments, reversals, locks, settings), and `workerVersions`, the worker's own versions (#30, each month at its rate). 410 when revoked. Never returns the access code. |
 | `POST /api/invites/lookup` | public, rate-limited | `{token}` or `{code}` → business name, owner, language, industry, expiry. 404 unknown, 410 used, cancelled or expired. |
 | `POST /api/invites/claim` | public, rate-limited | `{token or code, unitKey}` → the invited unit now belongs to this phone's key (status `active`); the phone then writes the owner and settings. |
 | `POST /api/admin/login` | `ADMIN_KEYS` name + key, rate-limited | Admin token (30 days). 403 when admin is disabled. |
@@ -187,6 +187,8 @@ On every pushed record (`server/rules.mjs` + `handleSync`):
 10. PIN fields (SPEC-M11): a `user` record without `pinHash`/`pinSalt` is an edit and keeps the stored values; a new user without them, or with empty values, is refused (`invalid_user`).
 11. Photos (SPEC-M16 §6): the first unit to store an id owns it and it is never overwritten. Another unit gets 409 `photo_id_taken`; the same unit with other bytes gets 409 `photo_exists`; the same bytes again → 200.
 12. Catalogue (SPEC-M15, `server/catalogue.mjs`): the server keeps each carpet's counts and each order's reservations from the stored records, in push order. It refuses a carpet without a design, with a bad size (`invalid_size`), more than 4 photos (`too_many_photos`), a negative price (`invalid_price`), a missing or duplicate piece tag among active carpets (`tag_required`, `duplicate_tag`) or a changed mode after carpets were added (`invalid_carpet`); a piece added twice (`piece_added`); a reservation above stock or above what the order still needs (`insufficient_stock`, `exceeds_order`); a delivery above the order's reservation + stock or above the order's pending quantity, or naming both a carpet and a legacy item (`invalid_delivery`); a sale or write-off without a note (`note_required`) or above stock; taking back added carpets that are gone. Catalogue movements in a locked month are refused like other entries.
+
+13. History (Sprint 3, `server/history.mjs`, the same rule as `app/src/domain/history.ts`): a `worker` or `setting` record, or a reversal of one, that would change a locked month's pay values is refused (`period_locked`). A month's values are the version in force at its end (latest effective day on or before it, then entry time; before the first recorded version, the actual first recorded version: earliest effective day, then earliest entry); for a worker also whether they had joined by then and, when they joined inside the month, the joining day (an earlier joining date leaves the month as it was); for settings also the month's holidays. A new worker whose joining date is on or before the end of a locked month is refused too. A `wage_payment` by an operator for a month that ends before the unit's first recorded setting is refused (`owner_review`): its figures use that setting as a fallback and need the owner's review. An `item` record, or the reversal of an item version, that would change the unit of an item with any stock movement (also a reversed one) is refused (`unit_locked`). The state is read under the write lock and kept current within the push.
 
 What a client receives:
 
@@ -269,7 +271,8 @@ There is no deadline for a whole push. PostgreSQL 16 has no limit on a transacti
 - **Unmarked days:** past working days (not Sunday, not a holiday) with no mark.
 - **Stock:** balance = Σ stock in + Σ finished in − Σ stock out ± adjustments − deliveries taken from that finished item; month ledger opening / in / out / adjust / closing.
 - **Orders:** pending = qty − delivered; delivered status when pending reaches 0; overdue = open and past due; due soon = within 7 days.
-- **Month orders sheet:** orders received by the month end, minus those fully delivered before the month started; delivered and pending counted up to the month end.
+- **Month orders sheet:** orders received by the month end, minus those fully delivered before the month started; delivered and pending counted up to the month end; quantity, price and due date are the order's version as of the month end. The month summary (open, overdue, amount pending) is computed from these rows.
+- **History (`domain/history.ts`, #30–#33):** `workerForMonth`, `settingsForMonth` and `orderForMonth` return the latest record with the dated fields (pay fields; working days, off-day policy, overtime; quantity, price, due date) in force at the month end. `workersForMonth` and `itemsForMonth` decide who and what a month shows (deactivated ones with history stay). `settingsFallbackFrom` marks a month before the unit's first recorded setting (warning on screens and in the export; owner-only payment). `payrollChangeMonths` and `unitLocked` are the guards; `addRecord` applies them in its write transaction (`HistoryLockedError`).
 
 ## 11. Front-end structure
 
@@ -340,4 +343,7 @@ in both themes.
 - Sync status and refusal counts (#27) describe this device only. Another device's refusals and unsent entries are visible only on that device; the server keeps no record of refusals.
 - An entry an older app marked refused `org_paused` that lacks a field the device may have removed (for example an order with no price) stays refused (#26); it must be entered again by hand. The browser's storage is still best-effort (`navigator.storage.persist()` deferred, #28).
 - The server trusts the device for business-day dates inside unlocked months (back-dating is a feature).
+- A monthly worker who joins or leaves mid-month is shown the full month's salary, also in the month they are deactivated; the owner overrides the line with a reason (#37, Sprint 9). There is no leaving date.
+- Sprint 4: advances given after a month are suggested for recovery when it is paid late (#36); stock checks use today's total, so a back-dated issue or an undone purchase can make an earlier date negative (#34); the server accepts plain deliveries above the order quantity (#35).
+- History checks (#30, #33) re-read the unit's worker, setting, item and movement records on each push that carries one of those types or a reversal (the same pattern as other rule checks).
 - Old commits of the previous architecture may still be reachable on GitHub by SHA until GitHub garbage-collects them.

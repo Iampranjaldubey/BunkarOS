@@ -8,6 +8,7 @@ import { ConfirmSheet } from '../components/ui/Sheet';
 import { waMeLink } from '../components/ui/PreviewShareSheet';
 import type { WagePaymentP, Rec } from '../db/types';
 import { getSettings } from '../domain/masters';
+import { workerForMonth, settingsForMonth, settingsFallbackFrom } from '../domain/history';
 import { unitRules } from '../domain/settings';
 import { monthAttendance, monthPieces } from '../domain/attendance';
 import { wageInputsFor, computeGross, settle, rateOf, paidView, liveView } from '../domain/wage';
@@ -57,22 +58,25 @@ export default function WorkerHomePage() {
   useEffect(() => { void refresh(); const on = () => void refresh(); window.addEventListener('online', on); window.addEventListener('focus', on); return () => { window.removeEventListener('online', on); window.removeEventListener('focus', on); }; }, [refresh]);
 
   const today = todayIST();
-  const recs: Rec[] = useMemo(() => data?.records ?? [], [data]);
+  // #30: the worker's own versions travel with the page, so a past month uses the rate in force then.
+  const recs: Rec[] = useMemo(() => [...(data?.records ?? []), ...(data?.workerVersions ?? [])], [data]);
   const settings = useMemo(() => getSettings(recs), [recs]);
   const rules = useMemo(() => unitRules(settings), [settings]);
   const worker = data?.worker;
   const att = useMemo(() => (worker ? monthAttendance(recs, worker.entityId, month, month === monthOf(today) ? today : `${month}-31`, settings) : null), [recs, worker, month, today, settings]);
   const pieces = useMemo(() => (worker ? monthPieces(recs, worker.entityId, month) : null), [recs, worker, month]);
+  const monthSettings = useMemo(() => settingsForMonth(recs, month) ?? settings, [recs, month, settings]);
+  const monthOt = unitRules(monthSettings).overtimeEnabled;
   const estimate = useMemo(() => {
     if (!worker) return null;
-    const inputs = wageInputsFor(recs, worker, month, settings);
+    const inputs = wageInputsFor(recs, workerForMonth(recs, worker.entityId, month) ?? worker, month, monthSettings);
     const b = computeGross(inputs);
     const paid = recsOfType<WagePaymentP>(recs, 'wage_payment').find((r) => r.payload.workerId === worker.entityId && r.payload.month === month);
     const outstanding = advanceBalance(recs, worker.entityId);
     const s = settle(b, [], outstanding);
     // SPEC-M16 §1: a paid month shows only what was saved with the payment.
     return { s, paid, view: paid ? paidView(paid.payload) : liveView(inputs, b, s) };
-  }, [recs, worker, month, settings]);
+  }, [recs, worker, month, monthSettings]);
   const payments = useMemo(() => (worker ? recsOfType<WagePaymentP>(recs, 'wage_payment').filter((r) => r.payload.workerId === worker.entityId).sort((a, b) => (a.payload.month < b.payload.month ? 1 : -1)) : []), [recs, worker]);
   const byYear = useMemo(() => { const m = new Map<string, Rec<WagePaymentP>[]>(); for (const p of payments) { const y = p.payload.month.slice(0, 4); m.set(y, [...(m.get(y) ?? []), p]); } return [...m]; }, [payments]);
   const advances = useMemo(() => (worker ? advancesFor(recs, worker.entityId) : []), [recs, worker]);
@@ -95,7 +99,7 @@ export default function WorkerHomePage() {
   // SPEC-M16 §1: the same lines as the owner's pay screen, built only from the saved payment.
   // SPEC-M14 AC5: a line the owner changed is marked "मालिक ने बदला".
   const slipLines = (p: WagePaymentP): [string, number, boolean][] => paidView(p).lines.map((l) => [l.kind === 'advance' ? t('wp.advanceCut') : wageLineText(l, t), l.amountPaise, 'override' in l && Boolean(l.override)]);
-  const showOt = (otPaise = 0) => rules.overtimeEnabled || otPaise !== 0;
+  const showOt = (otPaise = 0) => monthOt || otPaise !== 0;
   const monthCounts = estimate.paid
     ? { present: estimate.view.present, half: estimate.view.half, absent: estimate.view.absent, otHours: estimate.view.otHours }
     : { present: att.present, half: att.half, absent: att.absent, otHours: att.otHours };
@@ -124,6 +128,7 @@ export default function WorkerHomePage() {
           <Card>
             <p className="text-sm text-muted">{estimate.paid ? t('wp.paid') : t('wp.expected')}</p>
             <p className="num font-display text-4xl font-medium text-ink" data-testid="wp-estimate">{formatINR(estimate.view.paidPaise)}</p>
+            {!estimate.paid && settingsFallbackFrom(recs, month) && <p className="mt-1 text-sm font-medium text-warn" data-testid="wp-fallback">{t('wp.fallback')}</p>}
             {!estimate.paid && estimate.s.advanceRecoveredPaise > 0 && <p className="mt-1 text-sm text-muted">{t('wp.afterAdvance')} · {t('wp.advanceCut')}: {formatINR(estimate.s.advanceRecoveredPaise)}</p>}
             <p className="mt-1 text-sm text-muted">{estimate.paid ? t('wp.paidOn', { date: formatDay(estimate.paid.day, lang, 'medium') }) : t('wp.expectedHint')}</p>
           </Card>
@@ -133,7 +138,7 @@ export default function WorkerHomePage() {
             ))}
           </div>
           {worker.payType === 'piece' && pieces && <p className="text-sm text-ink">{t('wp.pieces')}: <span className="num font-medium">{pieces.count}</span> · {formatINR(pieces.amountPaise)}</p>}
-          <Card><MonthGrid att={att} today={today} holidays={settings?.holidays} showOt={rules.overtimeEnabled} /></Card>
+          <Card><MonthGrid att={att} today={today} holidays={settings?.holidays} showOt={monthOt} /></Card>
         </div>
       )}
 

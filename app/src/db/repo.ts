@@ -5,6 +5,9 @@ import { getDeviceId, getStoredSession, tabWasSwitched } from '../lib/session-st
 import { readUnitState, recoveryOf, tabIsCurrent } from '../sync/state';
 import { MASTER_TYPES, writeBlock } from '../domain/recovery';
 import { redactForViewer, hideOthersRefused } from './redact';
+import { payrollChangeMonths, unitLocked, settingsFallbackFrom } from '../domain/history';
+import { lockedMonths } from '../domain/locks';
+import type { ItemP } from './types';
 
 /** #24 (R3-03): the write waits until this device's data is checked or its prices are back (domain/recovery.ts). */
 export class WriteBlockedError extends Error {
@@ -14,6 +17,15 @@ export class WriteBlockedError extends Error {
 /** #24 (R3-02): this tab runs as a login that is no longer the active one in this browser profile. */
 export class StaleTabError extends Error {
   constructor() { super('stale_tab'); this.name = 'StaleTabError'; }
+}
+/**
+ * Sprint 3: the change would alter a locked month's pay values (#30, `period_locked`) or the unit of an item that has
+ * stock movements (#33, `unit_locked`), or an operator pays a month that uses fallback rules (H-001, `owner_review`).
+ * Nothing was stored; the same rule runs on the server.
+ */
+export class HistoryLockedError extends Error {
+  readonly reason: 'period_locked' | 'unit_locked' | 'owner_review';
+  constructor(reason: 'period_locked' | 'unit_locked' | 'owner_review') { super(reason); this.name = 'HistoryLockedError'; this.reason = reason; }
 }
 /**
  * #28: saving on this device failed (storage full, IndexedDB error). Nothing was stored. The screen says so
@@ -66,15 +78,47 @@ export async function addRecord<P>(type: RecordType, payload: P, opts: AddRecord
           && (await db.records.where('type').equals(type).filter((r) => r.unitId === unitId && r.sync !== 'rejected' && (r.payload as { entityId?: unknown })?.entityId === entityId).count()) > 0;
         const why = writeBlock(type, recoveryOf(await readUnitState(unitId)), isEdit);
         if (why) throw new WriteBlockedError(why);
+        const locked = await historyProblem(rec as Rec);
+        if (locked) throw new HistoryLockedError(locked);
       }
       await db.records.put(rec as Rec);
     });
   } catch (e) {
-    if (e instanceof WriteBlockedError || e instanceof StaleTabError) throw e;
+    if (e instanceof WriteBlockedError || e instanceof StaleTabError || e instanceof HistoryLockedError) throw e;
     throw new LocalSaveError(e); // #28: the device could not store it
   }
   onWrite?.();
   return rec;
+}
+
+/** Sprint 3 (#30, #33): checked inside the write transaction, on this unit's records only. */
+async function historyProblem(rec: Rec): Promise<'period_locked' | 'unit_locked' | 'owner_review' | null> {
+  if (rec.type === 'wage_payment') {
+    if (rec.role === 'owner') return null;
+    const recs = (await db.records.where('unitId').equals(rec.unitId).toArray()).filter((r) => r.sync !== 'rejected');
+    return settingsFallbackFrom(recs, (rec.payload as { month?: string })?.month ?? '') ? 'owner_review' : null;
+  }
+  let kind: RecordType = rec.type;
+  if (rec.type === 'reversal') {
+    const target = await db.records.get((rec.payload as { targetId?: string })?.targetId ?? '');
+    if (!target || target.unitId !== rec.unitId) return null;
+    kind = target.type;
+  }
+  if (kind !== 'worker' && kind !== 'setting' && kind !== 'item') return null;
+  const recs = (await db.records.where('unitId').equals(rec.unitId).toArray()).filter((r) => r.sync !== 'rejected');
+  if (kind === 'item') {
+    const id = rec.type === 'item' ? (rec.payload as ItemP).entityId : (recs.find((r) => r.id === (rec.payload as { targetId?: string }).targetId)?.payload as ItemP | undefined)?.entityId;
+    if (!id || !unitLocked(recs, id)) return null;
+    const versions = recs.filter((r) => r.type === 'item' && (r.payload as ItemP).entityId === id);
+    const reversed = new Set(recs.filter((r) => r.type === 'reversal').map((r) => (r.payload as { targetId?: string }).targetId));
+    const live = versions.filter((r) => !reversed.has(r.id) && (rec.type !== 'reversal' || r.id !== (rec.payload as { targetId?: string }).targetId));
+    const latest = (list: Rec[]) => list.reduce<Rec | undefined>((b, r) => (!b || r.at >= b.at ? r : b), undefined);
+    const before = latest(versions.filter((r) => !reversed.has(r.id)));
+    if (!before) return null;
+    const afterUnit = rec.type === 'item' ? (rec.payload as ItemP).unit : (latest(live)?.payload as ItemP | undefined)?.unit;
+    return (before.payload as ItemP).unit !== afterUnit ? 'unit_locked' : null;
+  }
+  return payrollChangeMonths(recs, rec.type, rec.payload, rec.day, lockedMonths(recs), rec.at).length ? 'period_locked' : null;
 }
 
 /** Record a correction. Reversed records are ignored by every projection. */

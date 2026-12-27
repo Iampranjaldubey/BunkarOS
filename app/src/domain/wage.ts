@@ -6,6 +6,7 @@ import { roundToRupee } from './money.ts';
 import { recsOfType } from './records.ts';
 import { monthDays } from './ids.ts';
 import { unitRules } from './settings.ts';
+import { workerForMonth, settingsForMonth } from './history.ts';
 
 export interface WageInputs {
   payType: PayType;
@@ -126,15 +127,19 @@ export function wageInputsFor(recs: Rec[], w: WorkerP, month: string, settings: 
 
 export interface WageRow { worker: WorkerP; inputs: WageInputs; breakdown: WageBreakdown; outstanding: number; settlement: Settlement; payment?: Rec<WagePaymentP>; }
 /**
- * The month's wage sheet: one row per worker active that month, with payment if made.
+ * The month's wage sheet: one row per worker given (the screens pass `workersForMonth`), with payment if made.
+ * #30: an unpaid row uses the pay fields and payroll settings in force for that month (`workerForMonth`,
+ * `settingsForMonth`); `settings` is only the fallback when the records hold no setting.
  * A paid row's `inputs` (P/H/A/OT/pieces/rate) come from the payment's saved snapshot, never from today's data (SPEC-M16 §1).
  */
 export function wageSheet(recs: Rec[], workers: WorkerP[], month: string, settings: SettingP | undefined): WageRow[] {
   const payments = new Map<string, Rec<WagePaymentP>>();
   for (const r of recsOfType<WagePaymentP>(recs, 'wage_payment')) if (r.payload.month === month) payments.set(r.payload.workerId, r);
   const last = monthDays(month).at(-1)!;
-  return workers.filter((w) => w.joinedOn <= last).map((worker) => {
-    const live = wageInputsFor(recs, worker, month, settings);
+  const monthSettings = settingsForMonth(recs, month) ?? settings;
+  return workers.filter((w) => w.joinedOn <= last || payments.has(w.entityId)).map((given) => {
+    const worker = workerForMonth(recs, given.entityId, month) ?? given;
+    const live = wageInputsFor(recs, worker, month, monthSettings);
     const payment = payments.get(worker.entityId);
     const inputs = payment ? inputsFromSnapshot(payment.payload.snapshot, live) : live;
     const breakdown = computeGross(inputs);

@@ -14,7 +14,9 @@ import { Textarea } from '../../components/ui/Input';
 import { useRecords } from '../../db/hooks';
 import { addRecord, reverse } from '../../db/repo';
 import type { PeriodLockP } from '../../db/types';
-import { listWorkers, getSettings } from '../../domain/masters';
+import { getSettings } from '../../domain/masters';
+import { workersForMonth, settingsForMonth, settingsFallbackFrom } from '../../domain/history';
+import { unitRules } from '../../domain/settings';
 import { wageSheet, sheetTotals, type WageRow } from '../../domain/wage';
 import { recsOfType } from '../../domain/records';
 import { formatINR } from '../../domain/money';
@@ -23,7 +25,7 @@ import { monthOf, todayIST } from '../../domain/ids';
 import { useT } from '../../i18n';
 import { Avatar } from '../workers/shared';
 import { MonthPicker } from './shared';
-import { useCan, useUnitRules } from '../../app/useCan';
+import { useCan } from '../../app/useCan';
 
 export default function WagesPage() {
   const { t, lang } = useT();
@@ -32,14 +34,18 @@ export default function WagesPage() {
   const [month, setMonth] = useState(monthOf(todayIST()));
   const [confirmLock, setConfirmLock] = useState(false);
   const settings = useMemo(() => getSettings(recs), [recs]);
-  const workers = useMemo(() => listWorkers(recs, false).filter((w) => w.active || recs.some((r) => r.type === 'wage_payment' && (r.payload as { workerId: string; month: string }).workerId === w.entityId && (r.payload as { month: string }).month === month)), [recs, month]);
+  // #31: everyone who belongs to this month, deactivated or not, so the pending total and the paid count are complete.
+  const workers = useMemo(() => workersForMonth(recs, month), [recs, month]);
   const rows = useMemo(() => wageSheet(recs, workers, month, settings), [recs, workers, month, settings]);
   const totals = useMemo(() => sheetTotals(rows), [rows]);
+  // H-001 (#38): unpaid rows of a month before the unit's first recorded setting use it as a fallback; say so.
+  const fallbackFrom = useMemo(() => (rows.some((r) => !r.payment) ? settingsFallbackFrom(recs, month) : undefined), [recs, rows, month]);
   const lockRec = useMemo(() => recsOfType<PeriodLockP>(recs, 'period_lock').find((r) => r.payload.month === month), [recs, month]);
   const allowed = useCan();
   const canLock = allowed('month.lock');
 
-  const rules = useUnitRules();
+  // #30 R4: the overtime column follows the month's own rule (or any overtime paid in it).
+  const rules = useMemo(() => { const r = unitRules(settingsForMonth(recs, month)); return { ...r, overtimeEnabled: r.overtimeEnabled || totals.ot > 0 }; }, [recs, month, totals.ot]);
   // SPEC-M14: a month whose lock was reversed before needs a reason to lock again; an unlock always needs one.
   const lockedBefore = useMemo(() => {
     const reversed = new Set(recs.filter((r) => r.type === 'reversal' && r.sync !== 'rejected').map((r) => (r.payload as { targetId: string }).targetId));
@@ -73,6 +79,7 @@ export default function WagesPage() {
     <section>
       <PageHeader title={t('wages.sheet')} right={<MonthPicker month={month} onChange={setMonth} />} />
       {lockRec && <p role="status" className="mb-3 flex items-center gap-2 rounded-xl border border-warn/30 bg-warn-soft px-4 py-2.5 text-sm font-medium text-warn"><Lock aria-hidden="true" size={16} />{t('wages.locked')} · {formatDay(lockRec.day, lang, 'short')}</p>}
+      {fallbackFrom && <p role="status" className="mb-3 rounded-xl border border-warn/30 bg-warn-soft px-4 py-2.5 text-sm font-medium text-warn" data-testid="fallback-rules">{t('history.fallback', { day: formatDay(fallbackFrom, lang, 'medium') })}</p>}
       <StatRow className="mb-3 grid-cols-2 md:grid-cols-4">
         <StatTile label={t('wages.gross')} value={formatINR(totals.gross + totals.ot)} />
         <StatTile label={t('wages.advances')} tone={totals.advances ? 'given' : 'neutral'} value={<span className={cn(!totals.advances && 'text-muted')}>{formatINR(totals.advances)}</span>} />

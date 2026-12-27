@@ -5,7 +5,8 @@ import { wageSheet, sheetTotals } from './wage.ts';
 import { advanceBalance } from './advances.ts';
 import { stockRows, stockLedger } from './stock.ts';
 import { orderViews, orderCounts } from './orders.ts';
-import { listUsers, listOrders, listBuyers } from './masters.ts';
+import { listUsers, listOrders, listBuyers, listWorkers } from './masters.ts';
+import { workersForMonth, orderForMonth, settingsFallbackFrom } from './history.ts';
 import { recsOfType } from './records.ts';
 import { monthDays, weekday, monthOf } from './ids.ts';
 
@@ -17,9 +18,13 @@ export interface Dashboard {
   orders: ReturnType<typeof orderCounts>;
   entriesToday: { userId: string; name: string; count: number }[];
 }
+/**
+ * Home. `workers` (active) drive today's roll call. #31: wages due cover every worker of this month, deactivated ones
+ * included, and advances outstanding every worker who still owes one: deactivating never cancels what is owed.
+ */
 export function dashboard(recs: Rec[], today: string, workers: WorkerP[], items: ItemP[], settings: SettingP | undefined): Dashboard {
   const month = monthOf(today);
-  const rows = wageSheet(recs, workers, month, settings);
+  const rows = wageSheet(recs, workersForMonth(recs, month), month, settings);
   const totals = sheetTotals(rows);
   const users = new Map(listUsers(recs).map((u) => [u.entityId, u.name]));
   const counts = new Map<string, number>();
@@ -27,7 +32,7 @@ export function dashboard(recs: Rec[], today: string, workers: WorkerP[], items:
   return {
     roll: dayRollCall(recs, workers.map((w) => w.entityId), today),
     wagesDuePaise: totals.pending, wagesPaidPaise: totals.paid, paidCount: totals.paidCount, workerCount: totals.workers,
-    advancesOutstandingPaise: workers.reduce((s, w) => s + advanceBalance(recs, w.entityId), 0),
+    advancesOutstandingPaise: listWorkers(recs, false).reduce((s, w) => s + advanceBalance(recs, w.entityId), 0),
     lowStock: stockRows(recs, items).filter((r) => r.low),
     orders: orderCounts(orderViews(recs, today)),
     entriesToday: [...counts].map(([userId, count]) => ({ userId, name: users.get(userId) ?? userId.slice(0, 6), count })).sort((a, b) => b.count - a.count),
@@ -44,6 +49,8 @@ export interface MonthReport {
   /** SPEC-M10: orders that matter for this month (received by month end, not finished before it). */
   orderList: MonthOrderRow[];
   usage: { byUser: { name: string; entries: number; days: number }[]; workingDaysSoFar: number; ownerOpens: number };
+  /** H-001 (#38): set while unpaid wages of this month use the unit's first recorded setting (that setting's day). */
+  settingsFallbackFrom?: string;
 }
 export interface MonthOrderRow {
   orderId: string; orderNo: string; buyerName: string; design: string; size: string; qty: number;
@@ -52,7 +59,8 @@ export interface MonthOrderRow {
 /**
  * Orders for a month's sheet: received on or before the month end, minus those fully delivered
  * before the month started. Delivered / pending are counted up to the month end, so an old month's
- * sheet shows what was pending then.
+ * sheet shows what was pending then. #32 R2: quantity, price and due date are the order's version as of the month end
+ * (`orderForMonth`); an amendment applies from its date.
  */
 export function monthOrders(recs: Rec[], month: string, today: string): MonthOrderRow[] {
   const days = monthDays(month); const first = days[0]; const last = days.at(-1)!;
@@ -71,8 +79,9 @@ export function monthOrders(recs: Rec[], month: string, today: string): MonthOrd
   }
   const buyers = new Map(listBuyers(recs, false).map((b) => [b.entityId, b.name]));
   const rows: MonthOrderRow[] = [];
-  for (const o of listOrders(recs)) {
-    if (o.receivedOn > last) continue;
+  for (const latest of listOrders(recs)) {
+    if (latest.receivedOn > last) continue;
+    const o = orderForMonth(recs, latest.entityId, month) ?? latest;
     const d = deliveries.get(o.entityId) ?? { qty: 0, lastDay: '' };
     const pending = Math.max(0, o.qty - d.qty);
     if (pending === 0 && d.lastDay !== '' && d.lastDay < first) continue; // finished before this month
@@ -99,13 +108,14 @@ export function monthReport(recs: Rec[], month: string, today: string, workers: 
   let advancesGivenPaise = 0; let cashOutPaise = 0; let upiOutPaise = 0;
   for (const r of recsOfType<AdvanceP>(recs, 'advance')) if (r.day.startsWith(month)) { advancesGivenPaise += r.payload.amountPaise; if (r.payload.mode === 'cash') cashOutPaise += r.payload.amountPaise; else upiOutPaise += r.payload.amountPaise; }
   for (const r of recsOfType<WagePaymentP>(recs, 'wage_payment')) if (r.day.startsWith(month)) { if (r.payload.mode === 'cash') cashOutPaise += r.payload.paidPaise; else upiOutPaise += r.payload.paidPaise; }
-  const views = orderViews(recs, today);
+  // #32 D3: the summary is the month's own order rows (as of its end), the same rows as the Orders sheet.
+  const orderList = monthOrders(recs, month, today);
   const orders = {
-    received: views.filter((v) => v.order.receivedOn.startsWith(month)).length,
+    received: listOrders(recs).filter((o) => o.receivedOn.startsWith(month)).length,
     delivered: recsOfType<{ orderId: string; qty: number }>(recs, 'delivery').filter((r) => r.day.startsWith(month)).reduce((s, r) => s + r.payload.qty, 0),
-    open: views.filter((v) => v.status !== 'delivered').length,
-    overdue: views.filter((v) => v.overdue).length,
-    amountPendingPaise: views.reduce((s, v) => s + (v.amountPendingPaise ?? 0), 0),
+    open: orderList.filter((o) => o.pending > 0).length,
+    overdue: orderList.filter((o) => o.overdue).length,
+    amountPendingPaise: orderList.reduce((s, o) => s + (o.amountPendingPaise ?? 0), 0),
   };
   const holidays = new Set(settings?.holidays ?? []);
   const workingDaysSoFar = days.filter((d) => d <= upto && weekday(d) !== 0 && !holidays.has(d)).length;
@@ -117,7 +127,8 @@ export function monthReport(recs: Rec[], month: string, today: string, workers: 
     month, workingDays: settings?.workingDaysPerMonth ?? 26, attendance, wages, wageTotals: sheetTotals(wages), advancesGivenPaise, cashOutPaise, upiOutPaise,
     stock: items.map((item) => ({ item, ledger: stockLedger(recs, item.entityId, month) })),
     orders,
-    orderList: monthOrders(recs, month, today),
+    orderList,
+    settingsFallbackFrom: wages.some((w) => !w.payment) ? settingsFallbackFrom(recs, month) : undefined,
     usage: { byUser: [...per].map(([id, p]) => ({ name: users.get(id)?.name ?? id.slice(0, 6), entries: p.entries, days: p.days.size })), workingDaysSoFar, ownerOpens },
   };
 }

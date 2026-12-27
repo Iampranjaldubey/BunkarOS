@@ -10,15 +10,18 @@ import { cn } from '../../lib/utils';
 import { useToast } from '../../components/ui/Toast';
 import { useRecords } from '../../db/hooks';
 import { useSyncState } from '../../sync/client';
-import { listWorkers, listItems, getSettings } from '../../domain/masters';
+import { getSettings } from '../../domain/masters';
+import { workersForMonth, itemsForMonth, settingsForMonth } from '../../domain/history';
+import { unitRules } from '../../domain/settings';
 import { monthReport } from '../../domain/dashboard';
 import { formatINR } from '../../domain/money';
+import { formatDay } from '../../domain/dates';
 import { formatQty } from '../../domain/qty';
 import { monthOf, todayIST, weekday } from '../../domain/ids';
 import { useT } from '../../i18n';
 import { MonthPicker } from '../wages/shared';
 import { exportMonthXlsx, downloadBlob } from './export';
-import { useCan, useModule, useUnitRules } from '../../app/useCan';
+import { useCan, useModule } from '../../app/useCan';
 import { MODULES } from '../../domain/modules';
 
 /** Monthly analysis: attendance grid, wage sheet, stock movement, orders, cash out, usage. Excel + print. */
@@ -31,12 +34,14 @@ export default function MonthPage() {
   const [month, setMonth] = useState(monthOf(today));
   const [busy, setBusy] = useState(false);
   const settings = useMemo(() => getSettings(recs), [recs]);
-  const workers = useMemo(() => listWorkers(recs), [recs]);
-  const items = useMemo(() => listItems(recs), [recs]);
+  // #31: the month's own workers and items, deactivated ones included (their history and money stay).
+  const workers = useMemo(() => workersForMonth(recs, month), [recs, month]);
+  const items = useMemo(() => itemsForMonth(recs, month), [recs, month]);
   const r = useMemo(() => monthReport(recs, month, today, workers, items, settings), [recs, month, today, workers, items, settings]);
   const days = Object.keys(r.attendance[0]?.days ?? {});
   const allowed = useCan();
-  const rules = useUnitRules();
+  // #30 R4: overtime columns follow the month's own rule (or any overtime paid in it).
+  const rules = useMemo(() => { const u = unitRules(settingsForMonth(recs, month)); return { ...u, overtimeEnabled: u.overtimeEnabled || r.wageTotals.ot > 0 }; }, [recs, month, r.wageTotals.ot]);
   const canExport = allowed('export');
   const canSeePrice = allowed('price.view'); // SPEC-M13: amounts derived from prices are hidden from operators
   const on = useModule(); // SPEC-M18: each section follows its module
@@ -62,6 +67,7 @@ export default function MonthPage() {
         </div>
       </div>
 
+      {on('wages') && r.settingsFallbackFrom && <p role="status" className="mb-3 rounded-xl border border-warn/30 bg-warn-soft px-4 py-2.5 text-sm font-medium text-warn" data-testid="fallback-rules">{t('history.fallback', { day: formatDay(r.settingsFallbackFrom, lang, 'medium') })}</p>}
       <StatRow className="mb-6 grid-cols-2 md:grid-cols-4" testid="month-summary">
         {on('wages') && <StatTile label={t('wages.gross')} value={formatINR(wt.gross + wt.ot)} />}
         {on('wages') && <StatTile label={t('wages.totalPaid')} tone={wt.paid ? 'received' : 'neutral'} value={<span className={zero(wt.paid)}>{formatINR(wt.paid)}</span>} />}

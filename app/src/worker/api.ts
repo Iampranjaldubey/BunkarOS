@@ -5,6 +5,8 @@ export interface WorkerData {
   /** SPEC-M18: what the platform allows the unit (tabs follow its modules). */
   org?: { industry: string; modules: Partial<Record<'attendance' | 'wages' | 'advances' | 'stock' | 'orders' | 'catalogue', boolean>>; status: string };
   unitName: string; shopCode: string; ownerPhone: string; worker: WorkerP; workerId: string; records: Rec[]; fetchedAt: string;
+  /** #30: this worker's own versions (no access code), so each month uses the rate in force then. Missing from older servers. */
+  workerVersions?: Rec<WorkerP>[];
 }
 const TOKEN_KEY = 'bunkar.worker.token';
 const DATA_KEY = 'bunkar.worker.data';

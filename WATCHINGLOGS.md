@@ -579,3 +579,63 @@
   - Not re-run: server suites (no server file changed).
 - New strings to proofread (#9): `app/src/i18n/truth.hi.ts`, `truth.hin.ts` (sync.syncing, sync.errorAt, sync.errorHint, sync.errorHintNever, sync.pendingHint, sync.refused, sync.refusedHint, sync.paused, sync.pausedHint, sync.others, sync.othersHint, refused.banner, refused.view, refused.seen, refused.photo, log.refusedOnly, log.refusedNote, logout.unsentTitle, logout.unsent, logout.stay, logout.anyway, save.failed, reject.period_locked, reject.duplicate_payment, reject.insufficient_stock, reject.exceeds_order).
 - Next: independent review. No commit, push, merge or deploy.
+
+## 2026-12-26: Sprint 3, past months keep their figures (#30, #31, #32, #33)
+- What (branch `fix/30-33-history` from 4d39a21; PRs #25 and #29 untouched; not committed):
+  - Raised #30, #31, #32, #33 (approved scope) and #34, #35, #36 (Sprint 4), #37 (Sprint 9).
+  - `app/src/domain/history.ts` and `server/history.mjs`: the version in force for a month (latest effective day on or before its end, then entry time; before the first version, the end of the first version's month). Used for a worker's pay fields, the unit's working days, off-day policy and overtime, and an order's quantity, price and due date.
+  - **#30:** wage sheet, pay screen, worker detail, the worker's own page, month report, Home and the export use the month's values. The worker page answer carries `workerVersions` (no access code). A worker or setting change, or its undo, that would alter a locked month's pay values, joining or holidays is refused `period_locked` in `addRecord` (`HistoryLockedError`, toast) and on the server.
+  - **#31:** `workersForMonth`, `itemsForMonth` for the wage sheet, month report, export and Home's wages; Home's advances outstanding over every worker.
+  - **#32:** the month summary from the month's own order rows; `orderForMonth` in the Orders sheet.
+  - **#33:** `unitLocked`; the item form shows the unit fixed; the server refuses `unit_locked`.
+  - Hints: "applies from this month" on the rate, working days and pay rules.
+  - Docs: decisions H-001, SPECS M16 Sprint 3 block, ARCHITECTURE §6, §7 rule 13, §10, §13, product brief §8.4, backlog and roadmap.
+- Why: owner approval 2026-12-26 (decisions 1 to 6 in H-001).
+- Evidence (disposable `postgres:16-alpine` `s3-20261226014539-26f447`, PostgreSQL 16.15, tmpfs, no mounts, loopback port 32769 picked by Docker, label and marker row checked by `/tmp/s3/guard.sh` before every run, a wrong RUN exits 90; removed afterwards; Docker containers, volumes and networks identical to the baseline, `erp-manual-s2-db` untouched):
+  - Before (unchanged code; a stub `history.ts` with today's behaviour so the tests failed on assertions): Vitest 18 of 23 failed (for example "expected 1350000 to be 1200000", "expected [] to deeply equal ['W2']", Home advances 0 instead of 500000); server `history.test.mjs` 3 of 3 failed (`[]` instead of `period_locked` and `unit_locked`; no `workerVersions`); e2e 34 failed on phone and desktop, and a soft-assertion copy recorded every wrong value: unit select enabled, Home advances ₹0, last month's pending ₹900, Salim ₹900 instead of ₹800 on the pay screen and the worker page, Imran and Jute missing from the report and the .xlsx, amount pending ₹5,000 instead of ₹8,000.
+  - After: Vitest 186/186 (28 files); server 95/95; typecheck 0; lint 0 errors and 54 warnings (as before); build OK in a scratch folder (141 precache entries, 1585.51 KiB), `app/dist` untouched; e2e 34 2/2; full Playwright 91 passed, 2 skipped (30, 32; 14.1 min), then 30 and 32 with scratch builds 2/2.
+  - Found while testing: e2e 34 first expected ₹12,800 pending; the app recovers Imran's ₹500 advance by default, so ₹12,300 is right (test corrected). The export test read English labels that Vitest does not load; it now uses `translate()`.
+- Existing tests changed: none. `playwright.config.ts` runs 34 in the desktop project too.
+- New strings to proofread (#9): `app/src/i18n/history.hi.ts`, `history.hin.ts` (history.period_locked, history.unit_locked, reject.unit_locked, worker.rateFromMonth, rules.fromMonth, stock.unitLocked).
+- Next: independent review. No commit, push, merge or deploy.
+
+## 2026-12-26 03:10 IST: H-001 resolved before review (backdated employment, backdated new workers)
+- What (same branch, not committed):
+  - `versionAsOf` in `app/src/domain/history.ts` and `server/history.mjs`: a month before the first recorded version uses the first recorded version, the one in force at the end of its earliest effective day (a same-day correction counts). Before, it used the version in force at the end of the first version's month, so a raise later that month reached back. One function, so payroll settings and orders follow the same rule.
+  - `payrollChangeMonths` / `lockedPayChange`: a new worker whose joining date is on or before the end of a locked month is refused `period_locked`. Before, it was allowed and added a row with pay due to the locked month.
+  - Docs: decisions H-001, SPECS M16 Sprint 3 block, ARCHITECTURE §7 rule 13; issue #30 updated.
+- Why: owner, 2026-12-26.
+- Evidence (disposable `postgres:16-alpine` `s3h-20261226024931-fa1eaf`, tmpfs, no mounts, loopback port 32770, guard positive and a wrong RUN exits 90; removed afterwards; Docker containers, volumes and networks identical to the baseline):
+  - Before (Sprint 3 code without this correction): Vitest 4 of 22 in history.test failed ("expected 45000 to be 40000" twice, "expected [] to deeply equal ['2026-11']", "expected 22 to be 20"); server history.test 1 of 3 failed (a worker joining 15 October accepted while November was locked); e2e 34 failed on phone and desktop (the backdated worker "Naya" was saved, no refusal shown).
+  - After: Vitest (domain, month, wages, identity) 97/97 in 14 files; typecheck 0; lint 0 errors, 54 warnings; server history, rules, catalogue, concurrency, worker-links 36/36; e2e 03, 10, 11, 13, 34 16/16 on phone and desktop (4.2 min). Full suites not re-run (owner).
+  - Own Sprint 3 tests changed to the new rule: history.test (first recorded rate, order O2 November qty 20, backdated new worker refused, December raise of a backdated worker allowed); server history.test (w-l entered before the lock; w-new refused, then accepted with a December joining date).
+- Next: independent review. No commit, push or deploy.
+
+## 2026-12-26 11:35 IST: H-001 fallback is the actual first recorded version
+- What (same branch, not committed): `firstRecorded` in `app/src/domain/history.ts` and `server/history.mjs` now picks the earliest effective day, then the earliest entry. The same-day exception is gone; workers, settings and orders share the rule. The locked-month protection for backdated new workers is unchanged. e2e 34 records last month's off-day policy as a setting dated last month instead of changing it today. Docs: decisions H-001, SPECS, ARCHITECTURE §7 rule 13; issue #30 updated; raised #38.
+- Why: owner, 2026-12-26.
+- Evidence (disposable `postgres:16-alpine` `s3h2-20261226111326-04941a`, tmpfs, no mounts, loopback port 32771, guard positive and a wrong RUN exits 90; removed afterwards; Docker identical to the baseline):
+  - Before: Vitest history.test 1 of 22 failed ("expected 40000 to be 4000"); server history.test against a scratch copy with the previous fallback (`/tmp/s3/old`) failed 2 of 3 (undoing the first of two same-day versions accepted while November was locked).
+  - After: Vitest (domain, month, wages, identity) 97/97; typecheck 0; lint 0 errors, 54 warnings; server history.test 3/3; e2e 34 2/2 (phone and desktop).
+  - Directly affected and failing: e2e 03 (previous month ₹9,846, expected ₹10,020) and e2e 10 (no OT column; ₹3,200 instead of ₹1,600) on phone and desktop. They set rules at setup and expect the previous month to follow them. Raised #38; the tests are unchanged (AGENTS.md rule g).
+- Next: owner decides #38. No commit, push or deploy.
+
+## 2026-12-26 12:15 IST: #38 option A, fallback months flagged, Sprint 8 requirement
+- What (same branch, not committed):
+  - `e2e/fixtures.ts` `setMonthRules`: records a past month's payroll rules as a setting dated on its 1st (copying the current setting). e2e 03 and 10 call it next to their unchanged Settings steps; e2e 34 uses it too and first checks the warning while no rules are recorded for last month. No assertion or amount changed (diff: additions and one moved declaration).
+  - `domain/history.ts` `settingsFallbackFrom`; `MonthReport.settingsFallbackFrom` while unpaid wages use fallback rules. Warning (`fallback-rules`) on the wage sheet, pay screen and month report; a row on the Excel Summary sheet; a note on the worker's own page (`wp-fallback`). Operators cannot pay such a month: pay button disabled with a note, `addRecord` refuses (`HistoryLockedError` `owner_review`), the server refuses (`owner_review`).
+  - Raised #39 (Sprint 8: owner-recorded rules for months before setup); commented on #38. Docs: decisions H-001, SPECS, ARCHITECTURE §7 rule 13 and §10, product brief backlog 18 and roadmap.
+- Why: owner, 2026-12-26.
+- Evidence (disposable `postgres:16-alpine` `s3h3-20261226120154-ae2a33`, tmpfs, no mounts, loopback port 32772, guard positive and a wrong RUN exits 90; removed afterwards; Docker identical to the baseline):
+  - Before: Vitest 4 of 29 failed (no fallback day, no report field, no export row, the operator's November payment stored); server history.test against a copy without the rule 1 of 4 failed (an operator's payment of 2026-09 accepted).
+  - After: Vitest (domain, month, wages, db, identity) 107/107 in 17 files; typecheck 0; lint 0 errors, 54 warnings; server history 4/4 and permissions 6/6; e2e 03, 10, 34 8/8 on phone and desktop (2.8 min). Full suites not re-run (owner).
+- New strings to proofread (#9): `history.fallback`, `history.ownerPays`, `history.owner_review`, `reject.owner_review`, `wp.fallback` in `app/src/i18n/history.hi.ts`, `history.hin.ts`.
+- Next: independent review. No commit, push or deploy.
+
+## 2026-12-27 02:10 IST: Sprint 3 release blocker, joining-date edits in a locked month
+- What (same branch, not committed): `workerSignature` in `app/src/domain/history.ts` and `server/history.mjs` now includes the joining day when it falls inside the month (paid off days start there); a joining date on or before the 1st counts as the 1st, so an earlier joining date still saves. Edits and reversals use the same signature. ARCHITECTURE §7 rule 13 updated. Regressions: `domain/history.test.ts` (reproduction, edits, reversals), `db/history-guard.test.ts` (device), `server/test/history.test.mjs` (edits, operator, reversals, PostgreSQL rows), `e2e/34-history.spec.ts` (form, server, PostgreSQL, wages).
+- Why: independent review (Sol), the only Sprint 3 release blocker; owner 2026-12-27.
+- Evidence (disposable `postgres:16-alpine` `s3sol-20261227015426-94cee1`, tmpfs, no mounts, loopback port 32768, guard recreated after `/tmp` was cleared, positive and a wrong RUN exits 90; removed afterwards; Docker identical to the baseline):
+  - Before: Vitest 3 of 32 failed (`[]` instead of `['2026-11']`; the device stored the edit); server history.test 1 of 5 failed (the 20 November edit accepted); e2e 34 new test failed on phone and desktop, and a soft-assertion copy recorded: no refusal, 2 local worker versions, nothing refused, PostgreSQL held 2 versions, last month's pending and pay ₹800 instead of ₹2,000.
+  - After: Vitest history and history-guard 32/32; typecheck 0; server history + rules 12/12; e2e 34 4/4 (phone and desktop). Full suites not re-run (owner).
+- Next: independent review. No commit, push or deploy.

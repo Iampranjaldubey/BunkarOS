@@ -20,7 +20,7 @@ export async function exportMonthXlsx(r: MonthReport, unitName: string, lang: La
   const head = (ws: Worksheet, cols: { header: string; key: string; width?: number }[]) => { ws.columns = cols; ws.getRow(1).font = { bold: true }; ws.views = [{ state: 'frozen', ySplit: 1 }]; };
 
   const s = wb.addWorksheet(t('month.sheet.summary'));
-  s.addRows([[unitName], [t('common.month'), r.month], [],
+  s.addRows([[unitName], [t('common.month'), r.month], ...(r.settingsFallbackFrom && on('wages') ? [[t('history.fallback', { day: r.settingsFallbackFrom })]] : []), [],
     ...(on('wages') ? [[t('wages.gross'), rupees(r.wageTotals.gross + r.wageTotals.ot)], [t('wages.advances'), rupees(r.wageTotals.advances)], [t('wages.totalPaid'), rupees(r.wageTotals.paid)], [t('wages.totalPending'), rupees(r.wageTotals.pending)]] : []),
     ...(on('advances') ? [[t('month.advancesGiven'), rupees(r.advancesGivenPaise)]] : []), [t('month.cashOut'), rupees(r.cashOutPaise)], [t('month.upiOut'), rupees(r.upiOutPaise)], [],
     ...(on('orders') ? [[t('month.received'), r.orders.received], [t('month.deliveredQty'), r.orders.delivered], [t('month.open'), r.orders.open], [t('month.overdue'), r.orders.overdue], ...(withPrices ? [[t('month.amountPending'), rupees(r.orders.amountPendingPaise)]] : [])] : [])]);

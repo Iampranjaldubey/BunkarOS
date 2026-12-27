@@ -134,6 +134,8 @@ Industries [Decided by owner 2026-11-06 and 2026-11-30, P-001, SPEC-M18, SPEC-M2
 - Paid history comes from the stored `wage_payment` snapshot. Never recompute a paid month from current rates. **Built** (SPEC-M16, 2026-11-02): the pay screen, slip, worker page and paid wage-sheet rows use `paidView()` of the stored payment.
 - **[Open]** How partners recover advances (all at once, fixed amount, owner's choice). Current behaviour: owner chooses the recovery, capped at remaining pay.
 - **[Open]** Whether net pay may go negative. Never store a negative net. The server already checks arithmetic.
+- **Past months [Decided by owner 2026-12-26, docs/decisions.md H-001]:** rate and payroll-setting changes apply from the month entered; earlier months keep theirs; a change that would alter a locked month is refused. Deactivated workers and materials stay in their past months with what they are owed. **Built** (Sprint 3, #30–#33).
+- **Known limit [Open, Sprint 9, #37]:** a monthly worker who joins or leaves mid-month is shown the full month's salary (no leaving date). The owner corrects it with an override and a reason until a formula is decided.
 - **[Open]** Whether a half day is always half a day.
 - **[Open]** Whether piece rates vary by design or size. The rate is stored on each piece entry, so this already works if entered per entry.
 - **Wage slip [Decided by owner 2026-11-01, docs/decisions.md D-003]:** the printed slip is a real A4 page made of a fixed list of sections that the owner switches on or off (setting "Slip sections"). Default: business name, worker name, month, gross wage (also for monthly workers), advance recovered, deductions, net pay and a signature line. Off by default: attendance summary, paid off days, pieces, overtime, rate, owner changes, advance balance, payment date and mode. A Rounding row is printed automatically when rounding is not zero. The detailed breakdown stays on the pay screen and the worker's own page. A4 print is the main route; WhatsApp share is secondary and carries the same rows plus a link to the worker's page. Status: **Built** (2026-11-02).
@@ -251,6 +253,11 @@ Called "stock" in the app and in the code (item, stock_in, stock_out, stock_adju
 15. Mixed pay type (one worker earning daily and piece).
 16. Sync performance as data grows (the server re-reads records of a type on each sync).
 
+**Confirmed defects scheduled (Sprint 3 assessment, owner 2026-12-26)**
+17. Sprint 4: stock checked by date, so a back-dated issue or an undone purchase cannot make an earlier date negative (#34); the server refuses every delivery above the order's pending quantity (#35); advance recovery when a past month is paid late (#36, with the open question in 8.4).
+18. Sprint 8: let the owner record payroll rules for months before the unit's setup day (#39). Until then those months use the first recorded rules, are flagged as not checked, and only the owner can pay them (H-001).
+18. Sprint 9: monthly workers who join or leave mid-month, and a leaving date (#37).
+
 ## 10. Out of scope (do not build)
 Invoicing and GST, order payment tracking, payment gateway, subscription billing, multi-branch, AI features, barcodes, supplier management, native apps, custom fields and WhatsApp cards (not yet), anything not listed above.
 
@@ -267,6 +274,7 @@ These came from early research and have not been confirmed by partners. Do not b
 ## 13. Roadmap
 - **Phase 2 (due end of October 2026):** finish P0, deploy, onboard 3 independent design partners, collect written confirmations and usage evidence, start the feedback log, run one documented pricing conversation, prepare the features document and the Phase 2 post-mortem. Deploy is done; the partner evidence is not recorded in this repository.
 - **November to December:** stabilise from partner feedback, P1 items, set up a business bank account, GST registration and a simple recurring billing agreement, start conversion conversations.
+- **Engineering sprints:** Sprint 1 sync integrity (#24), Sprint 2 offline entries and sync status (#26–#28), Sprint 3 historical figures (#30–#33), Sprint 4 stock by date, delivery limits and late-payment advance recovery (#34–#36), Sprint 8 payroll rules for months before setup (#39), Sprint 9 mid-month monthly pay (#37).
 - **January:** faculty review (near-miss assessment for teams without a contract). Aim for signed LOIs or active pricing negotiations with three or more businesses.
 - **February to March:** final conversion window. A signed recurring contract still active 30 days after signing, before 31 March 2027.
 - **Product after the MVP:** P2 and P3 items, then partner-validated ideas from section 11.

@@ -17,6 +17,7 @@ import { useRecords } from '../../db/hooks';
 import { addRecord } from '../../db/repo';
 import type { ItemKind, ItemP, ItemUnit } from '../../db/types';
 import { listItems } from '../../domain/masters';
+import { unitLocked } from '../../domain/history';
 import { parseQty, formatQty } from '../../domain/qty';
 import { uuid } from '../../domain/ids';
 import { useT } from '../../i18n';
@@ -35,6 +36,8 @@ function ItemForm({ id }: { id?: string }) {
   const toast = useToast();
   const recs = useRecords();
   const existing = useMemo(() => (id ? listItems(recs, false).find((i) => i.entityId === id) : undefined), [recs, id]);
+  // #33: once the item has stock entries (also undone ones) its unit is fixed; nothing is converted.
+  const unitFixed = useMemo(() => Boolean(existing && unitLocked(recs, existing.entityId)), [recs, existing]);
   // kind is 'finished' only for an existing legacy item (DM-004).
   const [name, setName] = useState(''); const [kind, setKind] = useState<ItemKind>('raw'); const [unit, setUnit] = useState<ItemUnit>(pack.itemUnits[0]); const [low, setLow] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false);
@@ -52,7 +55,7 @@ function ItemForm({ id }: { id?: string }) {
     setErrors(e); if (Object.keys(e).length) return;
     setBusy(true);
     try {
-      await addRecord<ItemP>('item', { entityId: existing?.entityId ?? uuid(), name: name.trim(), kind, unit, lowStockQty: lowQ ?? 0, active: existing?.active ?? true });
+      await addRecord<ItemP>('item', { entityId: existing?.entityId ?? uuid(), name: name.trim(), kind, unit: unitFixed && existing ? existing.unit : unit, lowStockQty: lowQ ?? 0, active: existing?.active ?? true });
       toast.show(t('action.done'), 'success');
       if (another) { setName(''); setLow(''); } else navigate(existing ? `/stock/${existing.entityId}` : '/stock', { replace: true });
     } finally { setBusy(false); }
@@ -71,7 +74,7 @@ function ItemForm({ id }: { id?: string }) {
           <FormGrid>
             <Field label={t('stock.name')} required error={errors.name} className="lg:col-span-2">{({ id, describedBy, invalid }) => <Input id={id} value={name} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={(e) => { touch('name'); setName(e.target.value); }} autoFocus list={kind === 'raw' ? 'pack-materials' : undefined} placeholder={kind === 'finished' ? 'Kashan 8x10' : undefined} />}</Field>
             <datalist id="pack-materials">{pack.materials[lang].map((m) => <option key={m} value={m} />)}</datalist>
-            <Field label={t('stock.unit')}>{({ id }) => <Select id={id} value={unit} onChange={(e) => { touch('unit'); setUnit(e.target.value as ItemUnit); }}>{[...pack.itemUnits, ...(pack.itemUnits.includes(unit) ? [] : [unit])].map((u) => <option key={u} value={u}>{t(`stock.unit.${u}`)}</option>)}</Select>}</Field>
+            <Field label={t('stock.unit')} hint={unitFixed ? t('stock.unitLocked') : undefined}>{({ id, describedBy }) => <Select id={id} value={unit} disabled={unitFixed} aria-describedby={describedBy} onChange={(e) => { touch('unit'); setUnit(e.target.value as ItemUnit); }}>{[...pack.itemUnits, ...(pack.itemUnits.includes(unit) ? [] : [unit])].map((u) => <option key={u} value={u}>{t(`stock.unit.${u}`)}</option>)}</Select>}</Field>
             <Field label={t('stock.lowQty')} hint={t('stock.lowQtyHint')} error={errors.low}>{({ id, describedBy, invalid }) => <Input id={id} inputMode="decimal" value={low} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={(e) => { touch('low'); setLow(e.target.value.replace(/[^\d.]/g, '')); }} className="num" />}</Field>
           </FormGrid>
           <FormActions>

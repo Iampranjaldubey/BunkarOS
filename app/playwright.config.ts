@@ -14,8 +14,8 @@ export default defineConfig({
   projects: [
     // Phone 390×844: functional specs 01–19 + the phone sweep (21).
     { name: 'mobile', testIgnore: /desktop/, use: mobile },
-    // Desktop 1440×900 (SPEC-M12, desktop-first): the same functional specs 01–19 + desktop-only specs (20, 22), and 33 (#26–#28).
-    { name: 'desktop', testMatch: /(\/[01]\d-[^/]+|\/33-[^/]+|desktop[^/]*)\.spec\.ts$/, use: { browserName: 'chromium', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } },
+    // Desktop 1440×900 (SPEC-M12, desktop-first): the same functional specs 01–19 + desktop-only specs (20, 22), 33 (#26–#28) and 34 (#30–#33).
+    { name: 'desktop', testMatch: /(\/[01]\d-[^/]+|\/3[34]-[^/]+|desktop[^/]*)\.spec\.ts$/, use: { browserName: 'chromium', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } },
   ],
   webServer: [
     { command: 'node ../server/index.mjs', url: 'http://localhost:8795/api/health', reuseExistingServer: false, timeout: 30_000,

@@ -241,6 +241,17 @@ export async function workerRecords(db, unitId, workerId) {
       OR type IN ('reversal','period_lock','setting')) ORDER BY seq ASC`, [unitId, workerId]);
   return r.rows.map((row) => row.json);
 }
+/** #30: a worker's own versions for their page (the caller removes the access code). */
+export async function workerVersions(db, unitId, workerId) {
+  const r = await q(db, "SELECT json FROM records WHERE unit_id = $1 AND type = 'worker' AND json->'payload'->>'entityId' = $2 ORDER BY seq ASC", [unitId, workerId]);
+  return r.rows.map((row) => row.json);
+}
+/** #30, #33: the records the history rules read (worker, setting and item versions, stock movements), in seq order. */
+export async function historyRows(db, unitId) {
+  const r = await q(db, "SELECT id, json FROM records WHERE unit_id = $1 AND type = ANY($2::text[]) ORDER BY seq ASC",
+    [unitId, ['worker', 'setting', 'item', 'stock_in', 'stock_out', 'stock_adjust', 'finished_in', 'delivery']]);
+  return r.rows.map((row) => ({ ...row.json, id: row.id }));
+}
 // ---------- worker links ----------
 export async function activeWorkerLink(db, unitId, workerId) {
   const r = await q(db, 'SELECT token, created_at FROM worker_links WHERE unit_id = $1 AND worker_id = $2 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1', [unitId, workerId]);

@@ -1,4 +1,5 @@
 // Server-authoritative record validation. Returns {ok:true} or {ok:false, reason}.
+import { lockedPayChange, unitProblem, settingsFallback } from './history.mjs';
 const TYPES = new Set(['user','setting','worker','item','buyer','order','attendance','piece_entry','advance','wage_payment','period_lock',
   'stock_in','stock_out','stock_adjust','finished_in','order_status','delivery','order_note','usage','reversal',
   'carpet','carpet_in','carpet_reserve','carpet_out']); // SPEC-M15 catalogue
@@ -170,6 +171,16 @@ export function evaluate(rec, ctx) {
       break;
     }
     default: break;
+  }
+
+  // Sprint 3 (#30, #33): a locked month keeps its pay values; an item's unit is fixed once it has moved.
+  if (ctx.history) {
+    const target = rec.type === 'reversal' ? ctx.targets?.get(p.targetId) : undefined;
+    if (lockedPayChange(ctx.history, rec, target, ctx.locked).length) return bad('period_locked');
+    const why = unitProblem(ctx.history, rec, target);
+    if (why) return bad(why);
+    // H-001 (#38): a month paid on fallback rules (before the unit's first recorded setting) needs the owner's review.
+    if (rec.type === 'wage_payment' && ctx.hasUsers && ctx.auth?.role !== 'owner' && settingsFallback(ctx.history, p.month)) return bad('owner_review');
   }
 
   // SPEC-M16 §4: the server keeps the item balance; nothing may take it below zero

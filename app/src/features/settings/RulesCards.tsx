@@ -53,6 +53,7 @@ export function WageRulesCard({ settings, isOwner }: { settings: SettingP; isOwn
   return (
     <Card className="mb-4 lg:col-span-2 lg:mb-0" data-testid="rules-card">
       <CardTitle>{t('settings.rules')}</CardTitle>
+      {isOwner && <p className="mb-3 text-sm text-muted">{t('rules.fromMonth')}</p>}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="min-w-0">
           <div className="mb-5 flex items-start justify-between gap-4">

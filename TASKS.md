@@ -115,7 +115,7 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 64 | E-001 | Per-unit write lock (`lockUnitForWrite`, FOR NO KEY UPDATE) before any checked read; organisation status read under the lock; `insertRecord` refuses without the lock; same-record check on a stored id; 503 `busy`; transaction-local limits; broken connections not pooled; at most 2 writing pushes per unit wait at once | DONE | branch `fix/24-ledger-concurrency`, not committed |
 | 65 | E-001 | `server/test/concurrency.test.mjs` (Tests 1–12, guard, writer cap, pool hygiene) | DONE | before the change 13 of 17 failed on unchanged server code; after: see WATCHINGLOGS 2026-12-23 |
 | 66 | E-001 | docs/ARCHITECTURE.md §7, §7a, §9, §13; docs/decisions.md E-001 | DONE | PG 16.15 behaviour measured on a disposable database |
-| 67 | — | Commit, push, PR with `Fixes #24` | TODO | waits for the owner's review and an independent code review |
+| 67 | — | Commit, push, PR with `Fixes #24` | DONE | PR #25 merged 2026-12-27 as 5dfe3ce |
 | 68 | E-001 | Review round 1: S1-01 retry identity independent of permissions; S1-03 hidden prices never decide the answer; S1-04 malformed payload under a stored id refused per record | DONE | server/test/replay.test.mjs: 4 of 7 failed before, 7/7 ×5 after; server suite 77/77 ×3 |
 | 69 | E-001 | Review round 1: S1-02 the server's copy wins on the phone; refused or different copies kept under `sync.conflict.<id>`; search for refused entries' server copies; forced resync keeps refused entries; log shows the kept reason | DONE | app/src/sync/reconcile.test.ts: 7 of 11 failed before, 11/11 ×3 after; e2e 26-desktop-tabs 20/20 (×10); Vitest 109/109; full e2e 73/73 |
 | 70 | E-001 | Review round 1: S1-08 docs (ARCHITECTURE §3, §7 rule 1, §7a, §9, §13; decisions E-001) | DONE | claims checked against the code and the runs above (WATCHINGLOGS 2026-12-23 07:30) |
@@ -141,7 +141,7 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 86 | Sync (Sprint 2) | #28: `LocalSaveError`, "not saved on this device" toast, form kept | DONE | save-error.test 2/2 · e2e 33 #28 2/2 |
 | 87 | — | Verify | DONE | Vitest 163/163 · typecheck 0 · lint 0 errors / 54 warnings · build OK (scratch) · full Playwright 89 passed, 2 skipped (30, 32), then 30 and 32 with scratch builds 2/2 · e2e 33 10/10 ×3 |
 | 88 | — | Hindi and Hinglish proofreading of `i18n/truth.*.ts` (#9) | TODO | |
-| 89 | — | Commit, push, PR `Fixes #26, #27, #28` (after #25) | TODO | waits for independent approval |
+| 89 | — | Commit, push, PR `Fixes #26, #27, #28` (after #25) | DONE | PR #29 merged 2026-12-27 as e80e0e8 |
 
 ## Round 12 — Sprint 3: historical figures (#30, #31, #32, #33; owner 2026-12-26; branch `fix/30-33-history` from 4d39a21, not committed)
 | # | Spec | Deliverable | Status | Evidence |
@@ -153,10 +153,17 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 94 | H-001 | #33: unit fixed after the first movement (form, `addRecord`, server `unit_locked`) | DONE | as above |
 | 95 | — | Verify | DONE | Vitest 186/186 · server 95/95 · typecheck 0 · lint 0 errors / 54 warnings · build OK (scratch) · full Playwright 91 passed, 2 skipped, then 30 and 32 with scratch builds 2/2 |
 | 96 | — | Hindi and Hinglish proofreading of `i18n/history.*.ts` (#9) | TODO | |
-| 97 | — | Commit, push, PR `Fixes #30, #31, #32, #33` (after #29) | TODO | waits for independent approval |
+| 97 | — | Commit, push, PR `Fixes #30, #31, #32, #33` (after #29) | DONE | PR #40 merged 2026-12-27 as f30e4e6 |
 | 98 | H-001 | Resolved before review: before the first recorded version a month uses the first recorded version (end of its first day), for workers, settings and orders; a new worker joining on or before a locked month's end is refused | DONE | history.test 4 cases failed before; affected Vitest 97/97, server 36/36, e2e 03, 10, 11, 13, 34 16/16 |
 | 99 | H-001 | Fallback is the actual first recorded version (earliest day, then earliest entry), for workers, settings and orders; no same-day exception | DONE | history.test 1 failed before, 22/22 after; server history.test 3/3; e2e 34 2/2 |
 | 100 | — | #38 option A: e2e 03 and 10 record the previous month's rules explicitly (`setMonthRules`), assertions unchanged | DONE | e2e 03, 10, 34 8/8 (phone and desktop) |
 | 101 | H-001 | Fallback months flagged (wage sheet, pay screen, month report, Excel Summary, worker page); owner-only payment (`owner_review`, device and server) | DONE | Vitest 4 failed before, 107/107 after; server history 4/4, permissions 6/6 |
 | 102 | — | #39: owner-recorded payroll rules for months before setup | LATER | Sprint 8 |
 | 103 | H-001 | Release blocker (review by Sol): a joining-date edit or its undo could change a locked month (daily ₹400: November ₹2,000 → ₹800); `workerSignature` now includes the joining day inside the month | DONE | Vitest 3 failed before, 32/32 after; server history 1 failed before, history + rules 12/12; e2e 34 failed before, 4/4 after (phone and desktop) |
+
+## Round 13 — Sprints 1–3 on main and live (owner 2026-12-27)
+| # | Spec | Deliverable | Status | Evidence |
+|---|---|---|---|---|
+| 104 | — | Merge #25, #29, #40 in order, each with green PR CI and a healthy deploy at 1erp.solutions | DONE | merges 5dfe3ce, e80e0e8 (main CI green after one rerun each, #41, #42), f30e4e6 (main `app` red twice on #42); issues #24, #26–#28, #30–#33, #38 closed |
+| 105 | — | #41: e2e 20-desktop 44 px test fails intermittently on /attendance | TODO | later, its own fix |
+| 106 | — | #42: `rebuild.test.ts` R2-03 scan test at the 5 s default timeout on CI; its own 15 s limit | DONE | branch `fix/42-rebuild-test-timeout`; 10/10 at 3.3 s, 5/5 at 6.9–7.2 s (one core shared 2 ways), 5/5 at 10.6–10.8 s (3 ways) |

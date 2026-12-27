@@ -185,7 +185,8 @@ describe('R2-03: the rebuild is cut off and the app restarts', () => {
     expect(getSyncState().recovery).toBeNull();
   });
 
-  it('cut off between pages of the scan from 0: the scan stays at its page, a restart continues from there', async () => {
+  // #42: 1,201 records on fake IndexedDB take 3.2–5.0 s on CI runners (CPU-bound), at the 5 s default. Its own limit only.
+  it('cut off between pages of the scan from 0: the scan stays at its page, a restart continues from there', { timeout: 15_000 }, async () => {
     await upgraded(1200);
     srv.failSince = 500;                                    // page 2 of the scan fails until the restart
     await syncNow();

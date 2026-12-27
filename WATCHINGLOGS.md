@@ -639,3 +639,44 @@
   - Before: Vitest 3 of 32 failed (`[]` instead of `['2026-11']`; the device stored the edit); server history.test 1 of 5 failed (the 20 November edit accepted); e2e 34 new test failed on phone and desktop, and a soft-assertion copy recorded: no refusal, 2 local worker versions, nothing refused, PostgreSQL held 2 versions, last month's pending and pay ₹800 instead of ₹2,000.
   - After: Vitest history and history-guard 32/32; typecheck 0; server history + rules 12/12; e2e 34 4/4 (phone and desktop). Full suites not re-run (owner).
 - Next: independent review. No commit, push or deploy.
+
+## 2026-12-27 21:50 IST: Sprints 1–3 merged into main and deployed (owner's yes)
+- What:
+  - Merged PR #25 (5dfe3ce), #29 (e80e0e8) and #40 (f30e4e6) into `main` with merge commits, in that order.
+  - Before merging #29 and #40, retargeted each PR to `main` and updated its branch. The update commits (6f5980b, 1b6800c) left the approved trees unchanged (4ae2c0d, a034bce).
+  - Raised #41 (e2e 20-desktop 44 px test intermittent on /attendance) and #42 (Vitest R2-03 scan test at the 5 s default timeout). Neither test was changed then.
+  - All PR branches were kept.
+- Why: owner, 2026-12-27; no customers or customer data, downtime accepted.
+- Evidence:
+  - PR CI was green on every merged head.
+  - Main CI:
+    - 5dfe3ce: e2e failed once (#41) and passed on rerun, 79 passed, 2 skipped.
+    - e80e0e8: `app` failed once (#42) and passed on rerun, 163/163 and build OK.
+    - f30e4e6: `app` failed twice on #42 (5013 ms, 5007 ms); `server` 97/97 and `e2e` 93 passed, 2 skipped.
+  - Render auto-deploys on every merge, before CI finishes. After each merge, 1erp.solutions served the new build:
+    - 5dfe3ce: CORS allows `x-sync-protocol`, `sync.*` chunks, entry `index-DrBYla89.js`.
+    - e80e0e8: `truth.*` chunks, entry `index-RuLapWwJ.js`.
+    - f30e4e6: `history.*` chunks, entry `index-Co_Ri_We.js`.
+  - `/api/health` 200 healthy throughout; no probe returned the old version after the switch. `/api/sync` without a token returns 401.
+  - Issues #24, #26–#28, #30–#33 and #38 were closed by the merges.
+- Not done: the no-overlap deploy steps of PR #25 (suspend, deploy, resume), because there is no Render access from here. Render's normal deploy was used.
+- Next: #42 on its own branch.
+
+## 2026-12-28 00:30 IST: #42, the R2-03 scan test gets its own 15 s limit
+- What (branch `fix/42-rebuild-test-timeout` from f30e4e6):
+  - `app/src/sync/rebuild.test.ts:188` now passes `{ timeout: 15_000 }` to this one test, with a comment pointing to #42.
+  - Unchanged: the scenario, its assertions, the global timeout, retries and app code.
+- Why: owner, 2026-12-28. The test is CPU-bound and sits at the 5 s default on slow CI runners; it does not hang.
+- Evidence (local, Node 24.21.0, Vitest 5.0.5):
+  - Before, unchanged code, the test pinned to one core (`taskset -c 3`) with busy loops on the same core:
+    - one busy loop: 5 of 5 timed out at about 5030 ms. With `--testTimeout=60000`, it completed and passed in 6.7–7.2 s.
+    - two busy loops: it completed and passed in 10.6–10.8 s.
+    - So it finishes, and the time grows with the CPU share; there is no hang.
+  - After the change:
+    - unthrottled 10/10 at 3.3 s;
+    - one busy loop 5/5 at 6.9–7.2 s;
+    - two busy loops 5/5 at 10.6–10.8 s;
+    - the whole file 19/19 three times.
+  - Typecheck 0 errors; oxlint on the file 0 errors and 0 warnings.
+  - The slowest CI time seen was 5013 ms, so 15 s leaves about three times that.
+- Next: PR `Fixes #42`, CI, merge, main CI and production check. #41 stays for later.

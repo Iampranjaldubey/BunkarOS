@@ -3,14 +3,15 @@ import './env.mjs';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { createServer } from '../index.mjs';
 
-export async function startTestServer() {
+/** @param {{writeLimits?: {lockTimeoutMs?: number, statementTimeoutMs?: number, idleTimeoutMs?: number}}} [opts] short limits for timeout tests (#24) */
+export async function startTestServer(opts = {}) {
   const schema = 't_' + randomBytes(6).toString('hex');
-  const instance = await createServer({ schema, port: 0, staticDir: null });
+  const instance = await createServer({ schema, port: 0, staticDir: null, writeLimits: opts.writeLimits });
   const port = await instance.listen();
   return { base: `http://127.0.0.1:${port}`, instance, async stop() { await instance.db.dropSchema().catch(() => {}); await instance.close(); } };
 }
 export function authHeaders(unitId, unitKey, token) {
-  const h = { 'x-unit-id': unitId, 'x-unit-key': unitKey, 'Content-Type': 'application/json' };
+  const h = { 'x-unit-id': unitId, 'x-unit-key': unitKey, 'Content-Type': 'application/json', 'x-sync-protocol': '2' }; // #24: the app's sync protocol
   if (token) h['Authorization'] = `Bearer ${token}`;
   return h;
 }

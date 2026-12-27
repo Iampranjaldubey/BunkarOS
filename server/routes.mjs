@@ -6,8 +6,9 @@ import { getUnit, insertUnit, getRecordById, insertRecord, recordsSince, userRec
   activeWorkerLink, createWorkerLink, revokeWorkerLinks, getWorkerLink, adminUnits, publicRec, stockBalances,
   withUnit, withAdmin, insertInvitedUnit, createInvite, cancelInvites, findInvite, claimInvite, latestInvite, setOrgFields,
   addPlatformEvent, platformEvents, adminUsage,
-  latestSetting, latestByEntity, correctionHistory, PRICE_FIELDS } from './db.mjs';
+  latestSetting, latestByEntity, correctionHistory, PRICE_FIELDS, lockUnitForWrite, recordsByIds } from './db.mjs';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { replayProblem, submissionDigest } from './replay.mjs';
 import { hashUnitKey, verifyUnitKey } from './auth.mjs';
 import { evaluate, stockMove, operatorPerms } from './rules.mjs';
 import { signToken, verifyToken, verifyPinServer, signAdminToken, verifyAdminToken } from './token.mjs';
@@ -19,6 +20,7 @@ const PHOTO_LIMIT = 400 * 1024; // D8: ≤ 300 KB JPEG (+ headroom)
 const AUTH_RATE_MAX = Number(process.env.AUTH_RATE_MAX) > 0 ? Number(process.env.AUTH_RATE_MAX) : 20;
 const RATE_WINDOW_MS = 60_000;
 const PULL_LIMIT = 500;
+const KNOWN_LIMIT = 500; // #24: most entries in a push answer's `known` (the phone pushes 200 at a time)
 const PHOTO_MIME_ALLOW = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const WORKER_RATE_MAX = Number(process.env.WORKER_RATE_MAX) > 0 ? Number(process.env.WORKER_RATE_MAX) : 60; // /api/w/* per IP per minute
 const CLAIM_RATE_MAX = Number(process.env.CLAIM_RATE_MAX) > 0 ? Number(process.env.CLAIM_RATE_MAX) : 10;   // code guesses per IP per minute
@@ -44,7 +46,7 @@ const ALLOWED_ORIGINS = new Set(['http://localhost:5174', 'http://localhost:4174
 
 function corsHeaders(req) {
   const origin = req?.headers?.origin;
-  const h = { 'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-unit-id, x-unit-key', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
+  const h = { 'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, x-unit-id, x-unit-key, x-sync-protocol', 'Access-Control-Max-Age': '86400', Vary: 'Origin' };
   if (typeof origin === 'string' && ALLOWED_ORIGINS.has(origin)) h['Access-Control-Allow-Origin'] = origin;
   return h;
 }
@@ -102,6 +104,7 @@ export function makeHandler(db, opts = {}) {
   const claimLimiter = makeRateLimiter(CLAIM_RATE_MAX, RATE_WINDOW_MS);
   const adminLimiter = makeRateLimiter(ADMIN_RATE_MAX, RATE_WINDOW_MS);
   const inviteLimiter = makeRateLimiter(INVITE_RATE_MAX, RATE_WINDOW_MS);
+  const writers = new Map(); // #24: unitId → writing pushes holding or waiting for its lock (MAX_WRITERS_PER_UNIT)
   const staticDir = opts.staticDir;
   return async function handler(req, res) {
     try {
@@ -111,7 +114,7 @@ export function makeHandler(db, opts = {}) {
       if (req.method === 'GET' && path === '/api/health') return sendJson(res, 200, { ok: true, status: 'healthy' }, req);
       if (req.method === 'POST' && path === '/api/units') return await handleCreateUnit(db, req, res);
       if (req.method === 'POST' && path === '/api/auth/token') return await handleAuthToken(db, req, res, authLimiter);
-      if (req.method === 'POST' && path === '/api/sync') return await handleSync(db, req, res);
+      if (req.method === 'POST' && path === '/api/sync') return await handleSync(db, req, res, writers);
       if (req.method === 'GET' && path === '/api/units/me') return await handleUnitMe(db, req, res);
       // Platform admin (SPEC-M09): separate key, read-only.
       if (req.method === 'POST' && path === '/api/admin/login') { if (!adminLimiter(clientIp(req))) return sendError(res, 429, 'rate_limited', req); return await handleAdminLogin(db, req, res); }
@@ -184,21 +187,84 @@ async function handleAuthToken(db, req, res, limiter) {
   return sendJson(res, 200, { ok: true, token, exp }, req);
 }
 
-async function handleSync(db0, req, res) {
+/** #24: database errors after which nothing of the push was written and a retry can succeed. */
+const RETRYABLE_DB_ERRORS = new Set(['55P03', '57014', '40P01']); // lock_not_available, query_canceled, deadlock_detected
+/**
+ * #24: writing pushes of one unit that may hold or wait for its write lock at once, per server process. A push that
+ * waits keeps a pooled connection (pool of 8), so without a cap one unit's burst could leave other units waiting for a
+ * connection. Extra pushes get 503 `busy` straight away and the phone retries. Correctness comes from the lock, not this.
+ */
+const MAX_WRITERS_PER_UNIT = 2;
+
+/**
+ * #24: the sync protocol this server speaks. Clients before #24 send no `x-sync-protocol` header; their sync code
+ * deletes and re-pulls records outside a transaction and keeps one cursor for the whole browser, which would corrupt
+ * the state a newer tab keeps in the same IndexedDB. They are refused (426) before anything is read or written, so
+ * such a tab changes nothing on the device and keeps its entries pending until it reloads the new app.
+ */
+export const SYNC_PROTOCOL = 2;
+
+async function handleSync(db0, req, res, writers) {
   const unit = await authUnit(db0, req);
   if (!unit) return sendError(res, 401, 'unauthorized', req);
+  if (!(Number(req.headers['x-sync-protocol']) >= SYNC_PROTOCOL)) {
+    await readBody(req, BODY_LIMIT).catch(() => undefined);
+    return sendError(res, 426, 'client_outdated', req);
+  }
   const body = await readJson(req, BODY_LIMIT);
+  const writes = Array.isArray(body.records) && body.records.length > 0;
+  const unitId = unit.unit_id;
+  if (writes) {
+    // #24 (R3-04): a writing push is admitted, and may wait for the unit's lock, only once its sender is known: a
+    // valid token for this unit from an active user. A unit with no users yet (bootstrap) needs no token. This is
+    // checked again under the lock (syncUnit), which is the authority; this check only keeps others out of the queue.
+    const why = await withUnit(db0, unitId, (db) => writerProblem(db, req, unitId));
+    if (why) return sendError(res, 401, why, req);
+
+    const n = writers.get(unitId) ?? 0;
+    if (n >= MAX_WRITERS_PER_UNIT) return sendError(res, 503, 'busy', req);
+    writers.set(unitId, n + 1);
+  }
   // SPEC-M18 §5: everything below reads and writes inside one transaction scoped to this unit (row-level security).
-  const out = await withUnit(db0, unit.unit_id, (db) => syncUnit(db, req, unit, body));
+  let out;
+  try {
+    out = await withUnit(db0, unitId, (db) => syncUnit(db, req, unit, body));
+  } catch (e) {
+    // #24: the unit stayed busy past the lock limit, or a statement ran past its limit. The transaction was rolled
+    // back, so nothing of this push is stored; the phone keeps its entries and retries with its usual backoff.
+    if (RETRYABLE_DB_ERRORS.has(e?.code)) return sendError(res, 503, 'busy', req);
+    throw e;
+  } finally {
+    if (writes) { const n = (writers.get(unitId) ?? 1) - 1; if (n > 0) writers.set(unitId, n); else writers.delete(unitId); }
+  }
   return sendJson(res, out.status, out.body, req);
 }
 
-async function syncUnit(db, req, unit, body) {
-  const org = orgOf(unit);
+/** #24 (R3-04): '' when this request may write for the unit, else the 401 reason. Read-only; no lock. */
+async function writerProblem(db, req, unitId) {
+  if ((await userRecordCount(db, unitId)) === 0) return ''; // bootstrap: the rules allow only the owner and settings
+  const token = await bearerAuth(db, req);
+  if (!token || token.unitId !== unitId) return 'needs_login';
+  const user = await latestUser(db, unitId, token.userId);
+  return user && user.active === true ? '' : 'needs_login';
+}
+
+async function syncUnit(db, req, keyUnit, body) {
   const incoming = Array.isArray(body.records) ? body.records : [];
   const since = Number.isFinite(body.since) ? Number(body.since) : 0;
   const limit = Number.isFinite(body.limit) && body.limit > 0 ? Math.min(Number(body.limit), PULL_LIMIT) : PULL_LIMIT;
-  const unitId = unit.unit_id;
+  const unitId = keyUnit.unit_id;
+  // #24: a push that carries records takes the unit's write lock before it reads anything the rules check, and
+  // before any record gets a seq. Pushes of one unit then run one at a time, so each sees every earlier push and
+  // seq order is commit order (a pull never passes a record that commits later). The organisation's status and
+  // modules come from the row read under the lock, not from the key check before the transaction.
+  // A pull-only sync takes no lock and answers with the row from the key check.
+  let unit = keyUnit;
+  if (incoming.length > 0) {
+    unit = await lockUnitForWrite(db, unitId);
+    if (!unit) return { status: 401, body: { ok: false, error: 'unauthorized' } };
+  }
+  const org = orgOf(unit);
 
   const hasUsers = (await userRecordCount(db, unitId)) > 0;
   let auth = null;
@@ -209,7 +275,10 @@ async function syncUnit(db, req, unit, body) {
       const rows = await userRecordsSince(db, unitId, since, limit);
       return { status: 200, body: { accepted: [], rejected: [], records: rows.map((r) => publicRec(r.rec)), cursor: since, org } };
     }
-    auth = { userId: token.userId, role: await userRole(db, unitId, token.userId) };
+    const user = await latestUser(db, unitId, token.userId);
+    // #24 (R3-04): under the lock again, the writer must still be an active user of this unit.
+    if (incoming.length > 0 && !(user && user.active === true)) return { status: 401, body: { ok: false, error: 'needs_login' } };
+    auth = { userId: token.userId, role: user?.role };
   }
 
   const accepted = []; const rejected = [];
@@ -256,7 +325,14 @@ async function syncUnit(db, req, unit, body) {
   for (const rec of incoming) {
     if (rec && typeof rec.id === 'string') {
       const existing = await getRecordById(db, rec.id);
-      if (existing) { accepted.push(rec.id); ctx.batch.ids.add(rec.id); continue; }
+      if (existing) {
+        // #24: the same record again (a retry after a lost answer, or a second tab of the app) is answered
+        // accepted without a second insert. Another login or other content under a stored id is refused, and the
+        // stored record never changes.
+        const why = replayProblem(rec, existing, { unitId, auth, view });
+        if (why) { rejected.push({ id: rec.id, reason: why }); continue; }
+        accepted.push(rec.id); ctx.batch.ids.add(rec.id); continue;
+      }
     }
     // SPEC-M18 §3: a paused organisation reads but writes nothing (the phone keeps the entries).
     if (org.status !== 'active') { rejected.push({ id: rec?.id, reason: 'org_paused' }); continue; }
@@ -290,7 +366,8 @@ async function syncUnit(db, req, unit, body) {
       if (why) { rejected.push({ id: rec.id, reason: why }); continue; }
     }
     const stored = { ...toCheck, sync: 'synced' }; delete stored.rejectReason;
-    if (!(await insertRecord(db, { id: rec.id, unitId, type: rec.type, rec: stored }))) { rejected.push({ id: rec.id, reason: 'duplicate_id' }); continue; }
+    // #24: the digest is of `rec`, the record as submitted, not of `stored`, which the server may have completed.
+    if (!(await insertRecord(db, { id: rec.id, unitId, type: rec.type, rec: stored, digest: submissionDigest(rec) }))) { rejected.push({ id: rec.id, reason: 'duplicate_id' }); continue; }
     accepted.push(rec.id); ctx.batch.ids.add(rec.id);
     if (rec.type === 'period_lock') ctx.locked.add(rec.payload.month);
     // Keep the batch view current: later records in the same push see this one.
@@ -311,9 +388,15 @@ async function syncUnit(db, req, unit, body) {
     }
   }
 
+  // #24: `known` is the stored copy, as this login may see it, of every pushed id this unit holds after the push:
+  // new records, replays, and refusals of an id that is already stored. The phone keeps exactly these copies, also
+  // when they are behind its cursor. At most KNOWN_LIMIT entries; a phone falls back to a search for the rest.
+  const knownIds = [...new Set(incoming.map((r) => r?.id).filter((id) => typeof id === 'string'))].slice(0, KNOWN_LIMIT);
+  const knownRows = await recordsByIds(db, unitId, knownIds);
+  const known = knownIds.filter((id) => knownRows.has(id)).map((id) => publicRec(knownRows.get(id), view));
   const pulled = await recordsSince(db, unitId, since, limit);
   const cursor = pulled.length ? pulled[pulled.length - 1].seq : since;
-  return { status: 200, body: { accepted, rejected, records: pulled.map((r) => publicRec(r.rec, view)), cursor, view, org } };
+  return { status: 200, body: { accepted, rejected, records: pulled.map((r) => publicRec(r.rec, view)), cursor, view, org, known } };
 }
 
 /** SPEC-M11: photos need the unit key and, once the unit has users, a valid user token for that unit. */

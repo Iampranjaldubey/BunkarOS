@@ -49,6 +49,14 @@ Restore into an empty database or a new Neon branch, never over live data withou
 3. Check Neon usage: CU-hours and storage.
 4. Have the phone's installed app open too, in case the venue's internet is poor.
 
+## Releasing a version that changes the sync protocol
+
+The server refuses sync from app versions that are too old (HTTP 426). From #24 round 4 the app shows "Update needed" and an Update button when that happens. Versions released before it, including the one live before #24, cannot show that notice: they only show unsent entries waiting.
+
+1. Before the release, send every unit owner a short message (for example on WhatsApp): "We are updating 1ERP today. Afterwards, open the app once while online and reload the page (or close and open it again). Your saved entries stay on the phone and are sent after the update." Never ask users to clear browser data or reinstall the app; that would delete unsent entries.
+2. Deploy so that the old and new servers never run at the same time on the same database: suspend the service, deploy, check `/api/health`, resume.
+3. After the release, check the founders' console for units whose devices have not synced, and contact those owners.
+
 ## Limits to watch
 
 - **Neon CU-hours:** each open phone syncs every 30 seconds and can keep the database awake. At 0.25 CU, 10 hours a day uses about 75 CU-hours a month. Act at 60.

@@ -1,6 +1,7 @@
 // Bunkar MVP server — Postgres schema + data access (pg Pool, async).
 import pg from 'pg';
 import { createHash, randomBytes } from 'node:crypto';
+import { PROTECTED_FIELDS } from './protected-fields.mjs';
 
 const { Pool } = pg;
 
@@ -13,8 +14,20 @@ function newPool(config) {
 }
 
 /**
+ * #24: limits for a push that writes records, in milliseconds. They are set with set_config(…, true), so they end
+ * with that push's transaction and never stay on a pooled connection.
+ * - lock: longest wait for any lock inside the push, first of all the unit's write lock (then HTTP 503 `busy`);
+ * - statement: longest single SQL statement of the push;
+ * - idle: longest gap between two statements of the push (the database then ends the session and its locks).
+ * PostgreSQL 16 has no limit on a transaction's total time (transaction_timeout is PostgreSQL 17), so these bound
+ * each wait and each step, not the whole push.
+ */
+export const WRITE_LIMITS = Object.freeze({ lockTimeoutMs: 10_000, statementTimeoutMs: 30_000, idleTimeoutMs: 30_000 });
+const writeLimitsFrom = (o = {}) => Object.fromEntries(Object.entries(WRITE_LIMITS).map(([k, v]) => [k, Number.isInteger(o[k]) && o[k] > 0 ? o[k] : v]));
+
+/**
  * Open a pool and migrate. `schema` lets tests isolate themselves (one schema per run).
- * @param {{connectionString?:string, schema?:string}} opts
+ * @param {{connectionString?:string, schema?:string, reset?:boolean, writeLimits?:Partial<typeof WRITE_LIMITS>}} opts
  */
 export async function openDb(opts = {}) {
   const connectionString = opts.connectionString || process.env.DATABASE_URL || 'postgres://bunkar:bunkar@localhost:5432/bunkar';
@@ -40,6 +53,9 @@ export async function openDb(opts = {}) {
         json JSONB NOT NULL, at TEXT NOT NULL, day TEXT NOT NULL DEFAULT '');
       CREATE INDEX IF NOT EXISTS idx_records_unit_seq ON records (unit_id, seq);
       CREATE INDEX IF NOT EXISTS idx_records_unit_type ON records (unit_id, type);
+      -- #24: SHA-256 of the record as submitted (server/replay.mjs), for replay checks only; never sent to a client.
+      -- Nullable: rows stored before it have none, and none is invented for them.
+      ALTER TABLE records ADD COLUMN IF NOT EXISTS submitted_digest TEXT;
       CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, unit_id TEXT NOT NULL, mime TEXT NOT NULL, bytes BYTEA NOT NULL);
       CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       ALTER TABLE units ADD COLUMN IF NOT EXISTS short_code TEXT;
@@ -85,7 +101,7 @@ export async function openDb(opts = {}) {
   const rlsMode = appRole ? 'role' : who && !who.rolsuper && !who.rolbypassrls ? 'owner' : 'off';
   if (rlsMode === 'off') console.warn('row-level security is not enforced: the database user bypasses it and no app role could be created');
   return {
-    pool, schema, rlsMode,
+    pool, schema, rlsMode, writeLimits: writeLimitsFrom(opts.writeLimits),
     async close() { await pool.end(); },
     async dropSchema() {
       if (schema === 'public') return;
@@ -126,19 +142,39 @@ async function scoped(db, settings, fn) {
   if (db.scoped) return fn(db);
   const c = await db.pool.connect();
   c.on('error', logDropped); // the pool only listens while a connection is idle
+  let broken = false;
   try {
     await c.query('BEGIN');
     for (const [k, v] of settings) await c.query('SELECT set_config($1, $2, true)', [k, v]);
-    const out = await fn({ ...db, scoped: true, pool: { query: (t, p) => c.query(t, p) } });
+    const out = await fn({ ...db, scoped: true, writeLock: { unitId: null }, pool: { query: (t, p) => c.query(t, p) } });
     await c.query('COMMIT');
     return out;
   } catch (e) {
-    await c.query('ROLLBACK').catch(() => undefined);
+    // #24: a connection whose ROLLBACK failed may still be inside the transaction; it is closed, never pooled again.
+    await c.query('ROLLBACK').catch(() => { broken = true; });
     throw e;
-  } finally { c.removeListener('error', logDropped); c.release(); }
+  } finally { c.removeListener('error', logDropped); c.release(broken || undefined); }
 }
 export const withUnit = (db, unitId, fn) => scoped(db, [['app.unit_id', String(unitId)]], fn);
 export const withAdmin = (db, fn) => scoped(db, [['app.admin', 'on']], fn);
+
+/**
+ * #24: one push that writes records at a time per unit. Locks the unit's `units` row (FOR NO KEY UPDATE) in the
+ * request's own transaction and returns that row, read under the lock, so the organisation's status and modules are
+ * current. Call it first, before reading anything the rules check and before any insert. The lock ends with the
+ * transaction (commit or rollback). A founder's change to the row waits for it; plain reads and other units do not.
+ * Returns undefined when the unit has no row: then nothing may be written.
+ */
+export async function lockUnitForWrite(db, unitId) {
+  if (!db.scoped || !db.writeLock) throw new Error('lockUnitForWrite needs a unit transaction');
+  const l = db.writeLimits ?? WRITE_LIMITS;
+  await q(db, "SELECT set_config('lock_timeout', $1, true), set_config('statement_timeout', $2, true), set_config('idle_in_transaction_session_timeout', $3, true)",
+    [`${l.lockTimeoutMs}ms`, `${l.statementTimeoutMs}ms`, `${l.idleTimeoutMs}ms`]);
+  const r = await q(db, 'SELECT unit_id, key_hash, salt, name, short_code, industry, modules, status FROM units WHERE unit_id = $1 FOR NO KEY UPDATE', [unitId]);
+  if (!r.rows[0]) return undefined;
+  db.writeLock.unitId = unitId;
+  return r.rows[0];
+}
 
 const q = (db, text, params) => db.pool.query(text, params);
 
@@ -221,12 +257,19 @@ export async function getWorkerLink(db, token) {
   const r = await q(db, 'SELECT token, unit_id, worker_id, created_at, revoked_at FROM worker_links WHERE token = $1', [token]); return r.rows[0];
 }
 export async function getRecordById(db, id) {
-  const r = await q(db, 'SELECT seq, id, unit_id, type, json FROM records WHERE id = $1', [id]); return r.rows[0];
+  const r = await q(db, 'SELECT seq, id, unit_id, type, json, submitted_digest FROM records WHERE id = $1', [id]); return r.rows[0];
+}
+/** #24: this unit's stored records with these ids (row-level security keeps other units out), as Map id → json. */
+export async function recordsByIds(db, unitId, ids) {
+  if (!ids.length) return new Map();
+  const r = await q(db, 'SELECT id, json FROM records WHERE unit_id = $1 AND id = ANY($2::text[])', [unitId, ids]);
+  return new Map(r.rows.map((row) => [row.id, row.json]));
 }
 /** Insert and return the final record JSON with serverSeq patched in (one round trip + update). */
-export async function insertRecord(db, { id, unitId, type, rec }) {
-  const r = await q(db, 'INSERT INTO records (id, unit_id, type, json, at, day) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING RETURNING seq',
-    [id, unitId, type, JSON.stringify({ ...rec, serverSeq: 0 }), rec.at, rec.day || '']);
+export async function insertRecord(db, { id, unitId, type, rec, digest = null }) {
+  if (db.writeLock?.unitId !== unitId) throw new Error('write_lock_required'); // #24: every writer holds the unit's write lock
+  const r = await q(db, 'INSERT INTO records (id, unit_id, type, json, at, day, submitted_digest) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING RETURNING seq',
+    [id, unitId, type, JSON.stringify({ ...rec, serverSeq: 0 }), rec.at, rec.day || '', digest]);
   if (r.rowCount === 0) return null; // the id belongs to another unit's record (invisible here): the caller refuses it
   const seq = Number(r.rows[0].seq);
   const finalRec = { ...rec, serverSeq: seq };
@@ -487,7 +530,7 @@ async function latestOf(db, unitId, type) {
   return [...latest.values()].map((v) => v.p);
 }
 /** Price fields an operator may not see when "See prices" is off (SPEC-M13). */
-export const PRICE_FIELDS = { order: ['pricePaise'], carpet: ['costPaise', 'pricePaise'] };
+export const PRICE_FIELDS = PROTECTED_FIELDS; // #24: from shared/protected-fields.json
 /**
  * A record as a client may see it. `user` records never carry PIN hash/salt (SPEC-M11).
  * With `view.seePrices === false` (an operator token while the owner hides prices) price fields are removed

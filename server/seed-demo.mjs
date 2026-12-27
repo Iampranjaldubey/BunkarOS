@@ -16,7 +16,7 @@ const hash = (pin) => { const salt = randomBytes(16); return { pinHash: pbkdf2Sy
 
 const ownerId = randomUUID(); const staffId = randomUUID();
 const rec = (type, payload, by = ownerId, role = 'owner', d = day()) => ({ id: randomUUID(), type, unitId, payload, by, role, device: 'seed', at: new Date().toISOString(), day: d, sync: 'pending' });
-const post = async (path, body, headers = {}) => { const r = await fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json() }; };
+const post = async (path, body, headers = {}) => { const r = await fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sync-protocol': '2', ...headers }, body: JSON.stringify(body) }); return { status: r.status, body: await r.json() }; };
 
 const unitName = industry === 'bags' ? 'Kanpur Bags (Demo)' : 'Ideal Carpet (Demo)';
 const login = await post('/api/admin/login', { name: adminName, key: adminKey });

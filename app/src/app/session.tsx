@@ -4,7 +4,9 @@ import { db, setMeta, getMeta } from '../db/db';
 import { addRecord } from '../db/repo';
 import { uuid } from '../domain/ids';
 import { hashPin, verifyPin, generateUnitKey } from '../lib/pin';
-import { clearStoredSession, getStoredSession, setStoredSession, type StoredSession } from '../lib/session-store';
+import { clearStoredSession, getStoredSession, tabWasSwitched } from '../lib/session-store';
+import { clearIdentity, latestSettingRec, protectedUnsentOfOthers, readIdentity, switchIdentity } from '../sync/state';
+import { leaveForUnit } from './unit-switch';
 import { getLang } from '../i18n';
 import { setUnitName } from './unit-name';
 import { requestToken, clearAuthToken, syncNow } from '../sync';
@@ -21,6 +23,8 @@ interface SessionContextValue {
   ready: boolean;
   logout: () => Promise<void>;
   refreshUnit: () => Promise<void>;
+  /** #24: this tab was logged in, and another tab of this browser profile has since logged in as someone else or out. */
+  switched: boolean;
 }
 const SessionContext = createContext<SessionContextValue | null>(null);
 
@@ -53,7 +57,24 @@ export async function createUnit(input: { unitName: string; ownerName: string; o
 }
 
 export async function joinUnit(unitId: string, unitKey: string): Promise<void> {
+  await leaveForUnit(unitId);
   await setMeta('bunkar.unit', { unitId, unitKey, unitName: '' } satisfies UnitMeta);
+}
+
+/**
+ * #24: a session written by a version before #24 (no identity generation) becomes the active identity once, when
+ * the device token, if any, belongs to the same user. Otherwise (two tabs had logged in as different users) the
+ * token wins only if it matches; else there is no identity and the next login decides.
+ */
+async function adoptLegacySession(unitId: string | undefined): Promise<void> {
+  const raw = localStorage.getItem('bunkar.session');
+  if (!raw || !unitId) return;
+  let s: { userId?: string; role?: Role; unitId?: string; gen?: number } | null = null;
+  try { s = JSON.parse(raw); } catch { s = null; }
+  if (!s?.userId || !s.role || s.unitId !== unitId || typeof s.gen === 'number' || (await readIdentity())) return;
+  const tokenUser = ((await db.meta.get('bunkar.auth'))?.value as { userId?: string } | undefined)?.userId;
+  if (tokenUser && tokenUser !== s.userId) { clearStoredSession(); return; }
+  await switchIdentity({ userId: s.userId, role: s.role, unitId }, await expectedView(unitId, s.role));
 }
 
 /** Latest active `user` per entityId. */
@@ -111,7 +132,14 @@ async function checkOffline(user: UserP, pin: string): Promise<'ok' | 'wrong' | 
   return 'none';
 }
 
-export type LoginFailure = 'wrong_pin' | 'locked' | 'rate_limited' | 'needs_internet';
+export type LoginFailure = 'wrong_pin' | 'locked' | 'rate_limited' | 'needs_internet' | 'other_unsent';
+
+/** #24: the view a login is expected to have on this device before the server answers (owner: all; staff: the unit setting). */
+async function expectedView(unitId: string, role: Role): Promise<{ seePrices: boolean }> {
+  if (role === 'owner') return { seePrices: true };
+  const s = await latestSettingRec(unitId);
+  return { seePrices: s?.payload?.operatorPerms?.seePrices !== false };
+}
 
 /**
  * Online: the server checks the PIN (the only place that holds every hash). Offline or no answer:
@@ -119,6 +147,9 @@ export type LoginFailure = 'wrong_pin' | 'locked' | 'rate_limited' | 'needs_inte
  */
 export async function loginWithPin(user: UserP, pin: string, unitId: string): Promise<{ ok: boolean; reason?: LoginFailure }> {
   lastAttemptUserId = user.entityId;
+  // #24 (decision 2): a login other than the owner waits while another login's unsent entries with protected fields
+  // are on this device; their author logs in and sends them first. Nothing is deleted.
+  if (user.role !== 'owner' && (await protectedUnsentOfOthers(unitId, user.entityId)) > 0) return { ok: false, reason: 'other_unsent' };
   const lock = await readUserLock(user.entityId);
   if (lock.until > Date.now()) return { ok: false, reason: 'locked' };
 
@@ -162,8 +193,8 @@ export async function loginWithPin(user: UserP, pin: string, unitId: string): Pr
 
   await writeUserLock(user.entityId, emptyLock());
   await storePinVerifier(user.entityId, pin);
-  const session: StoredSession = { userId: user.entityId, role: user.role, unitId };
-  setStoredSession(session);
+  // #24: this login becomes the one active identity of this browser profile (other tabs lock), with its expected view.
+  await switchIdentity({ userId: user.entityId, role: user.role, unitId }, await expectedView(unitId, user.role));
   if (verified) { try { await syncNow(); } catch { /* never throws */ } } // pull the unit's data now, not on the 30 s timer
   return { ok: true };
 }
@@ -173,6 +204,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [unitId, setUnitId] = useState<string | null>(null);
   const [hasUnit, setHasUnit] = useState(false);
   const [ready, setReady] = useState(false);
+  const [switched, setSwitched] = useState(false);
   const [lang] = useState<Lang>(() => getLang());
 
   const loadFromStorage = useCallback(async () => {
@@ -184,7 +216,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       let latestAt = '';
       for (const r of recs) if (r.type === 'setting' && r.at > latestAt) { latestAt = r.at; setUnitName((r.payload as SettingP).unitName); }
     }
-    const stored = getStoredSession();
+    await adoptLegacySession(meta?.unitId);
+    let stored = getStoredSession();
+    // #24: a session of another unit than the one this device is joined to is not used (and is dropped).
+    if (stored && meta?.unitId && stored.unitId !== meta.unitId) { clearStoredSession(); stored = null; }
+    setSwitched(!stored && tabWasSwitched());
     if (stored) {
       const users = await listLoginUsers(stored.unitId);
       const u = users.find((x) => x.entityId === stored.userId);
@@ -210,15 +246,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (typeof navigator === 'undefined' || navigator.onLine) {
       await Promise.race([syncNow().catch(() => undefined), new Promise((r) => setTimeout(r, 4000))]);
     }
-    clearStoredSession();
+    await clearIdentity(); // #24: every tab of this profile locks; unsent entries stay
     await clearAuthToken();
     setUser(null);
     void loadFromStorage();
   }, [loadFromStorage]);
 
   const value = useMemo<SessionContextValue>(() => ({
-    user, role: user?.role ?? null, unitId, lang, hasUnit, ready, logout, refreshUnit: loadFromStorage,
-  }), [user, unitId, lang, hasUnit, ready, logout, loadFromStorage]);
+    user, role: user?.role ?? null, unitId, lang, hasUnit, ready, logout, refreshUnit: loadFromStorage, switched,
+  }), [user, unitId, lang, hasUnit, ready, logout, loadFromStorage, switched]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

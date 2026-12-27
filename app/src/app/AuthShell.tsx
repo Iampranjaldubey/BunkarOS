@@ -10,6 +10,7 @@ import { PACKS, type IndustryId } from '../industries';
 import { authIndustry, industryFromQuery } from '../industries/auth-industry';
 import { useSyncState } from '../sync/client';
 import { useT } from '../i18n';
+import { UpdateBanner } from '../components/ui/UpdateBanner';
 
 /** The industry this screen is themed for; the card reads it for its band. */
 const AuthIndustry = createContext<IndustryId | null>(null);
@@ -53,6 +54,7 @@ export function AuthShell({ title, subtitle, industry: invite, children }: { tit
         <div className="relative">
           <div className="absolute right-4 top-3 z-10 md:right-8 md:top-6"><LanguageSwitch /></div>
           <main className="relative mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-5 pb-10 pt-20 md:max-w-lg">
+            <UpdateBanner />
             <div className="rise-in text-center">
               <BrandMark size={56} className="mx-auto mb-4" />
               <h1 className="text-4xl">{title ?? t('app.name')}</h1>

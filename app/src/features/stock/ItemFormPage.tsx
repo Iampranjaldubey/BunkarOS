@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useSeededFields } from '../../lib/useSeededFields';
 import { usePack } from '../../industries/usePack';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -21,10 +22,15 @@ import { uuid } from '../../domain/ids';
 import { useT } from '../../i18n';
 
 
+/** #24: one form instance per item, so nothing typed for one item is carried into another. */
 export default function ItemFormPage() {
+  const { id } = useParams();
+  return <ItemForm key={id ?? 'new'} id={id} />;
+}
+
+function ItemForm({ id }: { id?: string }) {
   const pack = usePack(); // SPEC-M18: units and material suggestions come from the industry pack
   const { t, lang } = useT();
-  const { id } = useParams();
   const navigate = useNavigate();
   const toast = useToast();
   const recs = useRecords();
@@ -32,7 +38,11 @@ export default function ItemFormPage() {
   // kind is 'finished' only for an existing legacy item (DM-004).
   const [name, setName] = useState(''); const [kind, setKind] = useState<ItemKind>('raw'); const [unit, setUnit] = useState<ItemUnit>(pack.itemUnits[0]); const [low, setLow] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false);
-  useEffect(() => { if (existing) { setName(existing.name); setKind(existing.kind); setUnit(existing.unit); setLow(existing.lowStockQty ? formatQty(existing.lowStockQty, existing.unit) : ''); } }, [existing]);
+  // #24: fields the user has not touched follow the item; typed fields are kept while records arrive.
+  const touch = useSeededFields(existing, (i, free) => {
+    if (free('name')) setName(i.name); setKind(i.kind); if (free('unit')) setUnit(i.unit);
+    if (free('low')) setLow(i.lowStockQty ? formatQty(i.lowStockQty, i.unit) : '');
+  });
 
   const save = async (another: boolean) => {
     const e: Record<string, string> = {};
@@ -59,10 +69,10 @@ export default function ItemFormPage() {
             ? <p className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted" data-testid="item-legacy"><Badge tone="neutral">{t('cat.legacy')}</Badge>{t('stock.finished')} · {t('cat.legacyHint')}</p>
             : <p className="mb-4 text-sm text-muted" data-testid="item-kind-raw">{t('stock.kind.raw')} · <Link to="/catalogue/new" className="font-medium text-primary underline-offset-2 hover:underline">{t('cat.new')}</Link></p>}
           <FormGrid>
-            <Field label={t('stock.name')} required error={errors.name} className="lg:col-span-2">{({ id, describedBy, invalid }) => <Input id={id} value={name} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={(e) => setName(e.target.value)} autoFocus list={kind === 'raw' ? 'pack-materials' : undefined} placeholder={kind === 'finished' ? 'Kashan 8x10' : undefined} />}</Field>
+            <Field label={t('stock.name')} required error={errors.name} className="lg:col-span-2">{({ id, describedBy, invalid }) => <Input id={id} value={name} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={(e) => { touch('name'); setName(e.target.value); }} autoFocus list={kind === 'raw' ? 'pack-materials' : undefined} placeholder={kind === 'finished' ? 'Kashan 8x10' : undefined} />}</Field>
             <datalist id="pack-materials">{pack.materials[lang].map((m) => <option key={m} value={m} />)}</datalist>
-            <Field label={t('stock.unit')}>{({ id }) => <Select id={id} value={unit} onChange={(e) => setUnit(e.target.value as ItemUnit)}>{[...pack.itemUnits, ...(pack.itemUnits.includes(unit) ? [] : [unit])].map((u) => <option key={u} value={u}>{t(`stock.unit.${u}`)}</option>)}</Select>}</Field>
-            <Field label={t('stock.lowQty')} hint={t('stock.lowQtyHint')} error={errors.low}>{({ id, describedBy, invalid }) => <Input id={id} inputMode="decimal" value={low} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={(e) => setLow(e.target.value.replace(/[^\d.]/g, ''))} className="num" />}</Field>
+            <Field label={t('stock.unit')}>{({ id }) => <Select id={id} value={unit} onChange={(e) => { touch('unit'); setUnit(e.target.value as ItemUnit); }}>{[...pack.itemUnits, ...(pack.itemUnits.includes(unit) ? [] : [unit])].map((u) => <option key={u} value={u}>{t(`stock.unit.${u}`)}</option>)}</Select>}</Field>
+            <Field label={t('stock.lowQty')} hint={t('stock.lowQtyHint')} error={errors.low}>{({ id, describedBy, invalid }) => <Input id={id} inputMode="decimal" value={low} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={(e) => { touch('low'); setLow(e.target.value.replace(/[^\d.]/g, '')); }} className="num" />}</Field>
           </FormGrid>
           <FormActions>
             <Button type="submit" size="lg" disabled={busy} className="md:flex-1">{t('action.save')}</Button>

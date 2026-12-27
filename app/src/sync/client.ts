@@ -19,6 +19,11 @@ import { useSyncExternalStore } from 'react';
 import { db } from '../db/db';
 import type { Rec, PhotoRow } from '../db/types';
 import type { OrgInfo, SyncResponse, SyncStateView, SyncView } from './types';
+import {
+  addEvidence, canon, captureContext, changeViewTx, ensureUnitState, envelope, hiddenKeys, holdReason, latestSettingRec,
+  liveState, pushPolicy, readIdentity, readUnitState, recoveryOf, sameView, storedCopy, saveUnitStateTx, withoutKeys,
+  HOLD_REASONS, type PushPolicy, type Stale, type SyncContext,
+} from './state';
 import { getDeviceId } from '../lib/session-store';
 import { setOnLocalWrite } from '../db/repo';
 import { setRemotePhotoLoader } from '../db/photos';
@@ -231,14 +236,16 @@ export async function bootstrapUsers(): Promise<number> {
       headers: authHeaders(creds.unitId, creds.unitKey),
       body: JSON.stringify({ records: [], since: 0, limit: PULL_LIMIT }),
     });
+    if (res.status === 426) { await markOutdated(); return 0; }
     if (!res.ok) return 0;
     const data = (await res.json()) as SyncResponse;
+    if ((await credentials())?.unitId !== creds.unitId) return 0; // #24: the device joined another unit meanwhile
     await applyOrg(data.org);
     let count = 0;
     for (const incoming of data.records) {
-      if (incoming.type !== 'user') continue;
+      if (incoming.type !== 'user' || incoming.unitId !== creds.unitId) continue;
       const local = await db.records.get(incoming.id);
-      if (!local) await db.records.put({ ...incoming, sync: 'synced' });
+      if (!local) await db.records.put(storedCopy(incoming, { seePrices: false }));
       count += 1;
     }
     return count;
@@ -253,6 +260,7 @@ function authHeaders(unitId: string, unitKey: string, token?: string): HeadersIn
     'x-unit-id': unitId,
     'x-unit-key': unitKey,
     'Content-Type': 'application/json',
+    'x-sync-protocol': '2', // #24: the server refuses sync from app versions before this protocol (426)
   };
   if (token) h['Authorization'] = `Bearer ${token}`;
   return h;
@@ -261,8 +269,12 @@ function authHeaders(unitId: string, unitKey: string, token?: string): HeadersIn
 // ---------------- pending count ----------------
 async function refreshPending(): Promise<void> {
   try {
-    const count = await db.records.where('sync').equals('pending').count();
-    setState({ pending: count });
+    // #24: only this unit's entries (a device that joined another unit keeps the old unit's entries apart).
+    const unitId = (await credentials())?.unitId;
+    const rows = unitId ? await db.records.where('sync').equals('pending').filter((r) => r.unitId === unitId).toArray() : [];
+    const st = unitId ? await readUnitState(unitId) : undefined;
+    // #24: held entries are counted apart (they wait for a permission); recovery is shown before any network check.
+    setState({ pending: rows.filter((r) => !r.held).length, held: rows.filter((r) => r.held).length, recovery: unitId ? recoveryOf(st) : null, resyncing: Boolean(unitId && recoveryOf(st)) });
   } catch {
     /* ignore — db may not be ready */
   }
@@ -300,6 +312,29 @@ async function throwFor401(_res: Response): Promise<never> {
   throw new NeedsLoginError();
 }
 
+// #24 (review round 4): 426 from the server: this app version is too old to sync. Nothing of the request was read or
+// written by the server and nothing of it is applied here: entries stay pending. The state is kept in meta, so it
+// shows again after a restart (also offline), until a sync succeeds. The app never reloads itself because of it.
+class ClientOutdatedError extends Error {
+  constructor() { super('client_outdated'); this.name = 'ClientOutdatedError'; }
+}
+const OUTDATED_KEY = 'sync.outdated';
+async function markOutdated(): Promise<void> {
+  await metaSet(OUTDATED_KEY, { at: new Date().toISOString() });
+  setState({ outdated: true });
+}
+async function clearOutdated(): Promise<void> {
+  if (!state.outdated && !(await metaGet(OUTDATED_KEY))) return;
+  await metaDel(OUTDATED_KEY);
+  setState({ outdated: false });
+}
+/** Show a refused-version state remembered from an earlier start. */
+export async function loadOutdated(): Promise<void> {
+  if (await metaGet(OUTDATED_KEY)) setState({ outdated: true });
+}
+/** A newer version's service worker is active, but this screen has unsaved input: offer the reload instead of doing it. */
+export function setUpdateReady(): void { setState({ updateReady: true }); }
+
 // ---------------- push ----------------
 /**
  * Upload EVERY pending photo of this unit — not only the ones referenced by the batch
@@ -327,45 +362,69 @@ async function pushPendingPhotos(creds: { unitId: string; unitKey: string }, tok
   }
 }
 
+/** #24: what one push or pull led to. */
+type Outcome = 'applied' | Stale;
+
 /**
- * Push one batch of pending records. On a shared phone, records written by ANOTHER
- * user (still pending when this user logged in) are left alone: the server would
- * reject them as a forged author under this user's token, and a rejected record
- * disappears from every screen. They sync when their author logs in again.
+ * Push one batch of this unit's pending entries and apply the answer (applyAnswer). With a token, only the token
+ * holder's entries go: another user's entries wait for their author (the server refuses a forged author). Entries of
+ * another unit never go with this unit's key. Entries the current permissions do not allow are held, whole, and not
+ * sent (R3-01): they go when the permission returns.
  */
 async function pushPending(
   creds: { unitId: string; unitKey: string },
   token: string | undefined,
   authorId?: string,
-): Promise<SyncResponse | null> {
+): Promise<{ data: SyncResponse; ctx: SyncContext; outcome: Outcome; sent: number }> {
+  const ctx = await captureContext(creds.unitId);
+  const identity = await readIdentity();
+  const policy = pushPolicy(token && identity && identity.userId === authorId ? identity.role : null, await readUnitState(creds.unitId), await latestSettingRec(creds.unitId));
   // Push in the order the entries were written. The index returns them by random id, and the server applies a
   // batch in order: an unlock must come before the reversal it allows, a reversal before the payment that replaces it.
   const allPending: Rec[] = (await db.records.where('sync').equals('pending').toArray())
+    .filter((r) => r.unitId === creds.unitId)
     .sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
-  const pending = (authorId ? allPending.filter((r) => r.by === authorId) : allPending).slice(0, PUSH_BATCH);
+  const mine = authorId ? allPending.filter((r) => r.by === authorId) : allPending;
+  await markHeld(ctx, mine, policy);
+  const pending = mine.filter((r) => !holdReason(r, policy)).slice(0, PUSH_BATCH);
 
-  const since = (await metaGet<number>('cursor')) ?? 0;
   const res = await fetch('/api/sync', {
     method: 'POST',
     headers: authHeaders(creds.unitId, creds.unitKey, token),
-    body: JSON.stringify({ records: pending, since }),
+    body: JSON.stringify({ records: pending.map(outbound), since: ctx.cursor }),
   });
   if (res.status === 401) await throwFor401(res);
+  if (res.status === 426) throw new ClientOutdatedError();
   if (!res.ok) throw new Error(`sync_http_${res.status}`);
   const data = (await res.json()) as SyncResponse;
-
-  // Apply accepted: mark synced + serverSeq (from the returned records if present).
-  const seqById = new Map<string, number>();
-  for (const r of data.records) if (typeof r.serverSeq === 'number') seqById.set(r.id, r.serverSeq);
-  for (const id of data.accepted) {
-    await db.records.update(id, { sync: 'synced', serverSeq: seqById.get(id) });
-    await stripPinLocal(id);
-  }
-  // Apply rejected: mark rejected + reason.
-  for (const { id, reason } of data.rejected) {
-    await db.records.update(id, { sync: 'rejected', rejectReason: reason });
-  }
-  return data;
+  await applyOrgFor(ctx, data.org);
+  return { data, ctx, outcome: await applyAnswer(ctx, pending, data, policy), sent: pending.length };
+}
+/** Held entries of this author that the current permissions would now let go. */
+async function releasableHeld(unitId: string, token: string | undefined, authorId: string): Promise<boolean> {
+  const identity = await readIdentity();
+  const policy = pushPolicy(token && identity && identity.userId === authorId ? identity.role : null, await readUnitState(unitId), await latestSettingRec(unitId));
+  const held = (await db.records.where('sync').equals('pending').toArray()).filter((r) => r.unitId === unitId && r.by === authorId && r.held);
+  return held.some((r) => !holdReason(r, policy));
+}
+/** An entry as it is sent: device-only bookkeeping (held marks) stays on the device. */
+function outbound(r: Rec): Rec {
+  const { held: _h, heldUnder: _u, ...rest } = r;
+  return rest;
+}
+/** Set or clear held marks in one transaction, only on entries still pending and unchanged. */
+async function markHeld(ctx: SyncContext, entries: Rec[], policy: PushPolicy): Promise<void> {
+  const changes = entries.map((r) => [r, holdReason(r, policy)] as const).filter(([r, why]) => (r.held ?? null) !== (why ?? null) || (why && r.heldUnder !== policy.stamp));
+  if (!changes.length) return;
+  await db.transaction('rw', db.records, db.meta, async () => {
+    if (typeof (await liveState(ctx)) === 'string') return;
+    for (const [r, why] of changes) {
+      const local = await db.records.get(r.id);
+      if (!local || local.sync !== 'pending' || canon(local) !== canon(r)) continue;
+      if (why) await db.records.put({ ...local, held: why, heldUnder: policy.stamp });
+      else { const { held: _h, heldUnder: _u, ...rest } = local; await db.records.put(rest as Rec); }
+    }
+  });
 }
 
 // ---------------- PIN hashes (SPEC-M11) ----------------
@@ -407,87 +466,200 @@ export async function applyOrg(org: OrgInfo | undefined): Promise<void> {
   await metaSet(ORG_KEY, org);
   setState({ org });
 }
+/** #24: apply the organisation from an answer only while the device is still on the unit it was asked for. */
+async function applyOrgFor(ctx: SyncContext, org: OrgInfo | undefined): Promise<void> {
+  if ((await credentials())?.unitId !== ctx.unitId) return;
+  await applyOrg(org);
+}
 /** Load the last known organisation (offline start). */
 export async function loadOrg(): Promise<void> {
   const org = await metaGet<OrgInfo>(ORG_KEY);
   if (org && !state.org) setState({ org });
 }
 
-// ---------------- forced resync (SPEC-M13) ----------------
-const VIEW_KEY = 'sync.view';
-const sameView = (a: SyncView, b: SyncView) => a.seePrices === b.seePrices;
-/**
- * The server tells us what it hid for this token. When that changes (the owner hid or showed prices),
- * data already on this phone no longer matches: delete every record that is not pending, start the pull
- * from 0 and fetch everything again. Pending entries stay and are pushed. Returns true when it reset.
- * A phone that never stored a view held everything visible, so "no view yet" counts as all visible.
- */
-async function applyView(view: SyncView | undefined): Promise<boolean> {
-  if (!view) return false;
-  const prev = (await metaGet<SyncView>(VIEW_KEY)) ?? { seePrices: true };
-  await metaSet(VIEW_KEY, view);
-  if (sameView(prev, view)) return false;
-  setState({ resyncing: true });
-  const keep = await db.records.where('sync').equals('pending').primaryKeys();
-  const keepSet = new Set(keep);
-  const drop = (await db.records.toCollection().primaryKeys()).filter((id) => !keepSet.has(id));
-  await db.records.bulkDelete(drop);
-  await metaSet('cursor', 0);
-  return true;
+// ---------------- applying answers (#24) ----------------
+const now = () => new Date().toISOString();
+/** Inside a transaction: the server's copy replaces a stored one; a refused copy that differs is kept as evidence. Unsent copies are left to their push answer. */
+async function adoptInTx(unitId: string, incoming: Rec, view: SyncView): Promise<void> {
+  if (incoming?.unitId !== unitId || typeof incoming.id !== 'string') return;
+  const local = await db.records.get(incoming.id);
+  if (local && local.unitId !== unitId) return;
+  const copy = storedCopy(incoming, view);
+  if (!local || local.sync === 'synced') { await db.records.put(copy); return; }
+  if (local.sync === 'rejected') {
+    const attempt = envelope(withoutKeys(local, hiddenKeys(local.type, view)));
+    if (canon(attempt) !== canon(copy)) await addEvidence({ unitId, recordId: local.id, author: String(local.by), reason: local.rejectReason ?? 'duplicate_id', at: now(), attempt });
+    await db.records.put(copy);
+  }
 }
 
-// ---------------- pull ----------------
-async function applyPulled(data: SyncResponse): Promise<void> {
-  for (const incoming of data.records) {
-    const local = await db.records.get(incoming.id);
-    if (!local) {
-      // New-to-us record: store as synced.
-      await db.records.put({ ...incoming, sync: 'synced' });
-      continue;
+/**
+ * Apply a push or pull answer in one IndexedDB transaction, and only while the context it was requested under still
+ * holds (same unit, same active identity and token user, same epoch): otherwise nothing is applied and entries stay
+ * pending.
+ * - A new view in the answer is applied first, in the same transaction, without deleting anything (changeViewTx):
+ *   hidden fields are stripped in place, or a scan is scheduled to bring prices back. The epoch goes up, so answers
+ *   asked under the old view are dropped. The answer's own records are already in the new view.
+ * - `known` (the server's copies of what was pushed) replace this device's copies: an accepted replay never leaves a
+ *   different local copy marked synced. A refused attempt that differs is kept as evidence (append-only).
+ * - A refusal for lack of permission (`forbidden_price`, `forbidden_permission`) keeps the whole entry pending and
+ *   held (R3-01); nothing of it is removed.
+ * - An entry that changed on this device after it was sent is left pending and sent again.
+ * - Without `known` (a server before #24), an entry still exactly as sent is marked synced or refused, as before.
+ * - The page of records is stored; the cursor moves to the page's end, never back. A page asked from the scan's
+ *   position also moves the scan; a short one ends it (history complete, prices back).
+ */
+async function applyAnswer(ctx: SyncContext, sent: Rec[], data: SyncResponse, policy?: PushPolicy, since = ctx.cursor): Promise<Outcome> {
+  return db.transaction('rw', db.records, db.meta, async () => {
+    let st = await liveState(ctx);
+    if (typeof st === 'string') return st;
+    if (data.view && (!st.view || !sameView(st.view, data.view))) st = await changeViewTx(ctx.unitId, st, data.view, 'server');
+    // A token-less pull carries no view and only users: store them as the most restricted view would.
+    const view: SyncView = st.view ?? { seePrices: false };
+    const known = new Map((data.known ?? []).filter((r) => r?.unitId === ctx.unitId && typeof r.id === 'string').map((r) => [r.id, r]));
+    const sentById = new Map(sent.map((r) => [r.id, r]));
+    const seqInPage = new Map(data.records.map((r) => [r.id, r.serverSeq]));
+    const stamp = policy ? `${policy.stamp.split('|')[0]}|${Number(view.seePrices)}` : '';
+    for (const id of data.accepted ?? []) {
+      const s = sentById.get(id); if (!s) continue;
+      const local = await db.records.get(id);
+      if (local && local.unitId !== ctx.unitId) continue;
+      const unchanged = Boolean(local && local.sync === 'pending' && canon(local) === canon(s));
+      const k = known.get(id);
+      if (k) { if (!local || local.sync !== 'pending' || unchanged) await db.records.put(storedCopy(k, view)); }
+      else if (local && unchanged) {
+        const seq = seqInPage.get(id);
+        await db.records.put({ ...(envelope(withoutKeys(local, hiddenKeys(local.type, view))) as Rec), sync: 'synced', ...(typeof seq === 'number' ? { serverSeq: seq } : {}) });
+      }
     }
-    // L3: a locally-rejected record must never be silently flipped back to
-    // synced on pull — that would erase the "Rejected" UI state. Only update
-    // bookkeeping for records that are not locally rejected.
-    if (local.sync === 'rejected') continue;
-    // Never overwrite a local record's payload; server wins only on sync bookkeeping.
-    await db.records.update(incoming.id, {
-      sync: 'synced',
-      serverSeq: incoming.serverSeq,
-      rejectReason: undefined,
+    for (const { id, reason } of data.rejected ?? []) {
+      const s = sentById.get(id); if (!s) continue;
+      const local = await db.records.get(id);
+      if (local && local.unitId !== ctx.unitId) continue;
+      const unchanged = Boolean(local && local.sync === 'pending' && canon(local) === canon(s));
+      const k = known.get(id);
+      if (HOLD_REASONS.has(reason) && !k) {
+        if (local && unchanged) await db.records.put({ ...local, held: reason as Rec['held'], heldUnder: stamp });
+        continue;
+      }
+      if (k) {
+        const copy = storedCopy(k, view);
+        const attempt = envelope(withoutKeys(s, hiddenKeys(s.type, view)));
+        if (canon(attempt) !== canon(copy)) await addEvidence({ unitId: ctx.unitId, recordId: id, author: String(s.by), reason, at: now(), attempt });
+        if (!local || local.sync !== 'pending' || unchanged) await db.records.put(copy);
+      } else if (local && unchanged) {
+        await db.records.put({ ...(envelope(withoutKeys(local, hiddenKeys(local.type, view))) as Rec), sync: 'rejected', rejectReason: reason });
+      }
+    }
+    for (const incoming of data.records) await adoptInTx(ctx.unitId, incoming, view);
+    if (data.view && typeof data.cursor === 'number') {
+      // Every record with since < seq <= end is now stored here.
+      const end = Math.max(since, data.cursor);
+      if (st.scan && st.scan.next === since) {
+        st = { ...st, scan: { ...st.scan, next: end } };
+        if (data.records.length < PULL_LIMIT) st = { ...st, scan: null, complete: true }; // the whole stream from 0
+      }
+      let cursor = st.cursor;
+      if (since <= cursor) cursor = Math.max(cursor, end);           // contiguous with what the cursor covers
+      if (st.scan && st.scan.next > cursor) cursor = st.scan.next;  // the scan has passed the cursor
+      if (cursor !== st.cursor) st = { ...st, cursor };
+    }
+    await saveUnitStateTx(st);
+    return 'applied';
+  });
+}
+
+/** Refusals that mean "this id is already stored": the server may hold its own copy of the entry. */
+const KNOWN_ID_REASONS = new Set(['duplicate_id', 'forged_author']);
+/**
+ * #24: a refused entry whose id the server may hold, but whose server copy this device never received (refused
+ * before `known` existed, or by an older server, and behind the cursor). Search for it with a pull from 0 that leaves
+ * the cursor alone, page by page, in the current context and view. Only a complete search marks the ids it did not
+ * find (`reconcileCheckedAt`), so each is searched once; a search cut off part-way starts again in the next cycle.
+ */
+async function reconcileRefused(creds: { unitId: string; unitKey: string }, token: string | undefined): Promise<void> {
+  if (!token) return;
+  const open = (await db.records.where('sync').equals('rejected').toArray())
+    .filter((r) => r.unitId === creds.unitId && KNOWN_ID_REASONS.has(r.rejectReason ?? '') && !r.reconcileCheckedAt);
+  if (!open.length) return;
+  const ctx = await captureContext(creds.unitId);
+  if (!ctx.view) return;
+  const want = new Set(open.map((r) => r.id));
+  let since = 0;
+  for (let page = 0; page < 1000 && want.size > 0; page++) {
+    const data = await pull(creds, token, since);
+    if (!data) return;
+    if (!data.view || !sameView(ctx.view, data.view)) return; // the view changed: the next cycle applies it first
+    const found = data.records.filter((r) => want.has(r.id));
+    const last = data.records.length < PULL_LIMIT;
+    const outcome = await db.transaction('rw', db.records, db.meta, async () => {
+      const st = await liveState(ctx);
+      if (typeof st === 'string') return st;
+      for (const r of found) await adoptInTx(ctx.unitId, r, ctx.view!);
+      if (last) {
+        const at = now();
+        for (const id of want) if (!found.some((r) => r.id === id) && (await db.records.get(id))?.sync === 'rejected') await db.records.update(id, { reconcileCheckedAt: at });
+      }
+      return 'applied' as const;
     });
-    if (incoming.type === 'user') await stripPinLocal(incoming.id);
+    if (outcome !== 'applied') return;
+    for (const r of found) want.delete(r.id);
+    if (last) return;
+    since = data.cursor;
   }
-  if (typeof data.cursor === 'number') await metaSet('cursor', data.cursor);
+}
+
+/** One pull-only request. null: no usable answer (network, server error); 401 throws. */
+async function pull(creds: { unitId: string; unitKey: string }, token: string | undefined, since: number): Promise<SyncResponse | null> {
+  const res = await fetch('/api/sync', {
+    method: 'POST',
+    headers: authHeaders(creds.unitId, creds.unitKey, token),
+    body: JSON.stringify({ records: [], since, limit: PULL_LIMIT }),
+  });
+  if (res.status === 401) await throwFor401(res);
+  if (res.status === 426) throw new ClientOutdatedError();
+  if (!res.ok) return null;
+  return (await res.json()) as SyncResponse;
 }
 
 /**
- * Drain all pages of remote records since the cursor until a short page is
- * returned (H2). Independent of pending pushes, so a pull-only device converges
- * in a single cycle instead of one 500-row page per 30 s.
+ * Drain all pages of remote records since the cursor until a short page is returned (H2), each applied under the
+ * context it was requested in. An answer from an older epoch is dropped and the page is asked for again; a changed
+ * unit or identity ends the cycle.
  */
-async function drainPull(
-  creds: { unitId: string; unitKey: string },
-  token: string | undefined,
-): Promise<void> {
-  let more = true;
-  let guard = 0;
-  while (more && guard < 100) {
-    guard += 1;
-    const since = (await metaGet<number>('cursor')) ?? 0;
-    const res = await fetch('/api/sync', {
-      method: 'POST',
-      headers: authHeaders(creds.unitId, creds.unitKey, token),
-      body: JSON.stringify({ records: [], since, limit: PULL_LIMIT }),
-    });
-    if (res.status === 401) await throwFor401(res);
-    if (!res.ok) break;
-    const data = (await res.json()) as SyncResponse;
-    await applyOrg(data.org);
-    if (await applyView(data.view)) { more = true; continue; } // view changed mid-drain: start again from 0
-    await applyPulled(data);
-    // Short page → caught up. Full page → there may be more.
-    more = data.records.length >= PULL_LIMIT;
+async function drainPull(creds: { unitId: string; unitKey: string }, token: string | undefined): Promise<Outcome> {
+  for (let guard = 0; guard < 100; guard++) {
+    const ctx = await captureContext(creds.unitId);
+    const data = await pull(creds, token, ctx.cursor);
+    if (!data) return 'applied';
+    await applyOrgFor(ctx, data.org);
+    const outcome = await applyAnswer(ctx, [], data);
+    if (outcome === 'stale_identity') return outcome;
+    if (outcome === 'stale_epoch') continue;
+    if (data.records.length < PULL_LIMIT) return 'applied';
   }
+  return 'applied';
+}
+
+/**
+ * #24: the scan from 0 that proves history complete, or brings prices back after a looser view (UnitSyncState.scan).
+ * Each page is applied with its new scan position in one transaction, so a restart continues where it stopped. The
+ * cursor is left alone (the scan only ever moves it forward, once it has passed it). Several tabs may scan at once:
+ * a page applies only if the scan is still at the position it was asked from.
+ */
+async function runScan(creds: { unitId: string; unitKey: string }, token: string | undefined): Promise<Outcome> {
+  if (!token) return 'applied';
+  for (let guard = 0; guard < 1000; guard++) {
+    const st = await readUnitState(creds.unitId);
+    if (!st?.scan) return 'applied';
+    const ctx = await captureContext(creds.unitId);
+    const since = st.scan.next;
+    const data = await pull(creds, token, since);
+    if (!data) return 'applied';
+    const outcome = await applyAnswer(ctx, [], data, undefined, since);
+    if (outcome === 'stale_identity') return outcome;
+  }
+  return 'applied';
 }
 
 // ---------------- orchestration ----------------
@@ -529,6 +701,10 @@ async function syncCycle(): Promise<void> {
       setState({ error: null, syncing: false });
       return;
     }
+    // #24 (R3-03): this unit's state (made once from older keys) and what it means for the screens, before any
+    // network check, so an offline start shows an unfinished check or price refresh and the write limits apply.
+    await ensureUnitState(creds.unitId);
+    await refreshPending();
     if (isBrowser && typeof navigator !== 'undefined' && !navigator.onLine) {
       setState({ online: false, syncing: false });
       return;
@@ -544,34 +720,42 @@ async function syncCycle(): Promise<void> {
     const auth = await storedToken();
     const token = auth?.token;
 
-    // Push (may be several batches if a lot is pending). With a token, only this
-    // user's records are pushed (see pushPending).
+    // Push (may be several batches if a lot is pending). With a token, only this user's records are pushed.
+    // Each answer is applied only under the context it was asked in (applyAnswer).
     const authorId = auth?.userId;
-    let data = await pushPending(creds, token, authorId);
-    // SPEC-M13: a changed view resets the local data first; the pull below then starts from 0.
-    if (data) await applyOrg(data.org);
-    const reset = data ? await applyView(data.view) : false;
-    if (data && !reset) await applyPulled(data);
-
-    // If a full batch went out there may be more: keep going until a short batch.
-    let guard = 0;
-    while (data && data.accepted.length + data.rejected.length >= PUSH_BATCH && guard < 50) {
-      guard += 1;
-      data = await pushPending(creds, token, authorId);
-      if (data) await applyPulled(data);
+    for (let guard = 0; guard < 50; guard++) {
+      const { outcome, sent } = await pushPending(creds, token, authorId);
+      if (outcome === 'stale_identity') return;          // logout, another user, or another unit: stop here
+      if (outcome === 'stale_epoch') break;              // another tab changed the view meanwhile: the next cycle resends
+      if (sent < PUSH_BATCH) break;                       // a short batch: nothing more to push
     }
 
     // H2: drain all remote pages until a short page (independent of pending pushes).
-    await drainPull(creds, token);
+    if ((await drainPull(creds, token)) === 'stale_identity') return;
+
+    // #24: the scan from 0 that proves history complete or brings prices back (resumes where it stopped).
+    if ((await runScan(creds, token)) === 'stale_identity') return;
+
+    // #24: refused entries whose server copy this device never received (refused by an older server).
+    await reconcileRefused(creds, token);
+
+    // #24 (R3-01): an answer in this cycle may have given the permission back (a new view or setting): send now what
+    // was held, instead of in the next cycle.
+    if (authorId && (await releasableHeld(creds.unitId, token, authorId))) rerunRequested = true;
 
     // Photos last: small, critical records (money, wool) never wait behind photo
     // uploads on a slow connection; every still-pending photo is (re)tried each cycle.
     await pushPendingPhotos(creds, token);
 
     backoff = BACKOFF_BASE_MS;
-    setState({ online: true, authState: 'ok', error: null, lastSyncAt: new Date().toISOString(), resyncing: false });
+    await clearOutdated();
+    setState({ online: true, authState: 'ok', error: null, lastSyncAt: new Date().toISOString() });
   } catch (err) {
-    if (err instanceof NeedsLoginError) {
+    if (err instanceof ClientOutdatedError) {
+      await markOutdated();
+      backoff = Math.min(backoff * 2, BACKOFF_MAX_MS);
+      setState({ online: true, error: 'client_outdated' });
+    } else if (err instanceof NeedsLoginError) {
       // Stale/absent token: drop it and ask the user to log in again when online.
       await clearToken();
       setState({ online: true, authState: 'needs_login' });
@@ -621,6 +805,7 @@ export function startAutoSync(): () => void {
   if (!isBrowser || autoStarted) return () => undefined;
   autoStarted = true;
   void loadOrg();
+  void loadOutdated();
   setOnLocalWrite(syncSoon);
   setRemotePhotoLoader(loadRemotePhoto);
 
@@ -633,7 +818,7 @@ export function startAutoSync(): () => void {
   window.addEventListener('online', onOnline);
   window.addEventListener('offline', onOffline);
 
-  void refreshPending();
+  void refreshPending(); // #24: recovery state and held count, also offline
   void syncNow();
   scheduleNext(INTERVAL_MS);
 

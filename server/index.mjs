@@ -8,11 +8,11 @@ import { makeHandler } from './routes.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-/** @param {{connectionString?:string, schema?:string, port?:number, host?:string, staticDir?:string|null}} [opts] */
+/** @param {{connectionString?:string, schema?:string, port?:number, host?:string, staticDir?:string|null, writeLimits?:object}} [opts] */
 export async function createServer(opts = {}) {
   const port = opts.port ?? Number(process.env.PORT || 8791);
   const host = opts.host ?? process.env.HOST ?? undefined;
-  const db = await openDb({ connectionString: opts.connectionString, schema: opts.schema });
+  const db = await openDb({ connectionString: opts.connectionString, schema: opts.schema, writeLimits: opts.writeLimits });
   const defaultStatic = resolve(__dirname, '..', 'app', 'dist');
   const staticDir = opts.staticDir === null ? null : (opts.staticDir ?? (process.env.SERVE_APP === '0' ? null : (existsSync(defaultStatic) ? defaultStatic : null)));
   const handler = makeHandler(db, { staticDir });

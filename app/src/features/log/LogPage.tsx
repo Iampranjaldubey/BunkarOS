@@ -8,7 +8,7 @@ import { Select, Textarea } from '../../components/ui/Input';
 import { Sheet } from '../../components/ui/Sheet';
 import { EmptyState } from '../../components/ui/Feedback';
 import { useIsDesktop } from '../../components/ui/useIsDesktop';
-import { useRecords } from '../../db/hooks';
+import { useRecords, useRefusedCopies } from '../../db/hooks';
 import { reverse } from '../../db/repo';
 import type { Rec, RecordType, ReversalP } from '../../db/types';
 import { nameMaps } from '../../domain/masters';
@@ -24,8 +24,9 @@ import { describeRecord } from './describe';
 /** Entry log: every record, newest first, with author, time, reversals and edits. Filter by user and type; a table on desktop. */
 export default function LogPage() {
   const { t, lang } = useT();
-  const { role, user } = useSession();
+  const { role, user, unitId: sessionUnit } = useSession();
   const recs = useRecords();
+  const refused = useRefusedCopies(sessionUnit, user?.id ?? null, role); // #24: this device's refused attempt at an entry the server holds
   const isDesktop = useIsDesktop();
   const allowed = useCan();
   const [filterUser, setFilterUser] = useState('');
@@ -136,7 +137,7 @@ export default function LogPage() {
                       <p className={cn('text-ink', rev && 'text-muted line-through')}>{d.text}</p>
                       <div className="mt-1 flex flex-wrap gap-1.5">{badges(r)}</div>
                       {rev && <p className="mt-1 text-sm text-given">{t('log.reason')}: {rev.payload.reason} — {t('common.by', { name: byName(rev.by) })}</p>}
-                      {r.rejectReason && <p className="mt-1 text-sm text-given" data-testid="reject-reason">{reasonText(r.rejectReason)}</p>}
+                      {(r.rejectReason ?? refused.get(r.id)) && <p className="mt-1 text-sm text-given" data-testid="reject-reason">{reasonText(r.rejectReason ?? refused.get(r.id)!)}</p>}
                     </td>
                     <td className="border-b border-line px-4 py-2.5 text-sm text-ink">{byName(r.by)}</td>
                     <td className="border-b border-line px-2 py-1.5 text-right">{undoBtn(r) || lockMark(r)}</td>
@@ -165,7 +166,7 @@ export default function LogPage() {
                       {r.day !== istDay(r.at) && ` (${t('log.day')}: ${formatDay(r.day, lang, 'short')})`}
                     </p>
                     {rev && <p className="mt-1 text-sm text-given">{t('log.reason')}: {rev.payload.reason} — {t('common.by', { name: byName(rev.by) })}</p>}
-                    {r.rejectReason && <p className="mt-1 text-sm text-given" data-testid="reject-reason">{reasonText(r.rejectReason)}</p>}
+                    {(r.rejectReason ?? refused.get(r.id)) && <p className="mt-1 text-sm text-given" data-testid="reject-reason">{reasonText(r.rejectReason ?? refused.get(r.id)!)}</p>}
                   </div>
                   <div className="self-start">{undoBtn(r) || lockMark(r)}</div>
                 </Card>

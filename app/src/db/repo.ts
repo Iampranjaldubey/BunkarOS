@@ -1,7 +1,20 @@
 import { db } from './db';
 import type { Rec, RecordType, ReversalP, Role } from './types';
 import { uuid, istDay } from '../domain/ids';
-import { getDeviceId, getStoredSession } from '../lib/session-store';
+import { getDeviceId, getStoredSession, tabWasSwitched } from '../lib/session-store';
+import { readUnitState, recoveryOf, tabIsCurrent } from '../sync/state';
+import { MASTER_TYPES, writeBlock } from '../domain/recovery';
+import { redactForViewer } from './redact';
+
+/** #24 (R3-03): the write waits until this device's data is checked or its prices are back (domain/recovery.ts). */
+export class WriteBlockedError extends Error {
+  readonly reason: 'incomplete' | 'prices';
+  constructor(reason: 'incomplete' | 'prices') { super(`write_blocked_${reason}`); this.name = 'WriteBlockedError'; this.reason = reason; }
+}
+/** #24 (R3-02): this tab runs as a login that is no longer the active one in this browser profile. */
+export class StaleTabError extends Error {
+  constructor() { super('stale_tab'); this.name = 'StaleTabError'; }
+}
 
 // The sync client registers here so a save is pushed within a second when online
 // (instead of waiting for the 30 s timer). Kept as a plain callback to avoid an import cycle.
@@ -21,6 +34,7 @@ export interface AddRecordOpts {
 function resolveAuthor(opts?: AddRecordOpts) {
   if (opts?.as) return opts.as;
   const session = getStoredSession();
+  if (!session && tabWasSwitched()) throw new StaleTabError(); // #24: another tab logged in as someone else, or out
   if (!session) throw new Error('addRecord: no active session');
   return { by: session.userId, role: session.role, unitId: session.unitId };
 }
@@ -35,7 +49,18 @@ export async function addRecord<P>(type: RecordType, payload: P, opts: AddRecord
     ...(opts.photoIds?.length ? { photoIds: opts.photoIds } : {}),
     ...(opts.replaces ? { replaces: opts.replaces } : {}),
   };
-  await db.records.put(rec as Rec);
+  // #24: one transaction checks who writes and whether this kind of entry may be saved now, and writes it.
+  await db.transaction('rw', db.records, db.meta, async () => {
+    if (!opts.as) {
+      if (!(await tabIsCurrent(by, unitId))) throw new StaleTabError();
+      const entityId = (payload as { entityId?: unknown } | null)?.entityId;
+      const isEdit = MASTER_TYPES.has(type) && typeof entityId === 'string'
+        && (await db.records.where('type').equals(type).filter((r) => r.unitId === unitId && r.sync !== 'rejected' && (r.payload as { entityId?: unknown })?.entityId === entityId).count()) > 0;
+      const why = writeBlock(type, recoveryOf(await readUnitState(unitId)), isEdit);
+      if (why) throw new WriteBlockedError(why);
+    }
+    await db.records.put(rec as Rec);
+  });
   onWrite?.();
   return rec;
 }
@@ -57,5 +82,5 @@ export async function replaceRecord<P>(old: Rec, type: RecordType, payload: P, o
 export async function allRecords(): Promise<Rec[]> {
   const session = getStoredSession();
   if (!session) return [];
-  return db.records.where('unitId').equals(session.unitId).toArray();
+  return redactForViewer(session.unitId, session.role, await db.records.where('unitId').equals(session.unitId).toArray());
 }

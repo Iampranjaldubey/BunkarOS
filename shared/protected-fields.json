@@ -1,0 +1,9 @@
+{
+  "$comment": "#24: the one list of payload fields a login may be denied (SPEC-M13 'see prices'). Read by the server (redaction, replay comparison, forbidden_price) and by the app (redaction at the read boundary, scrubbing, held entries). A field added here is covered by the registry tests in server/test/replay.test.mjs and app/src/sync/registry.test.ts.",
+  "version": 1,
+  "permission": "seePrices",
+  "fields": {
+    "order": ["pricePaise"],
+    "carpet": ["costPaise", "pricePaise"]
+  }
+}

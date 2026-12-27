@@ -36,6 +36,11 @@ export class FakeServer {
   lose = 0;
   /** Pull-only requests from this cursor fail (HTTP 500) until it is set back to -1. */
   failSince = -1;
+  /**
+   * #26: the organisation, sent in every answer when set (like server/routes.mjs `org`). While its status is not
+   * `active`, every new record is refused `org_paused`, after the replay check (routes.mjs order).
+   */
+  org: { industry: string; modules: Record<string, boolean>; status: 'invited' | 'active' | 'paused' } | null = null;
   calls: { since: number; pushed: string[]; user: string | null }[] = [];
   private n = 0;
 
@@ -74,6 +79,7 @@ export class FakeServer {
         if (why) rejected.push({ id: r.id, reason: why }); else accepted.push(r.id);
         continue;
       }
+      if (this.org && this.org.status !== 'active') { rejected.push({ id: r.id, reason: 'org_paused' }); continue; }
       // Like server/routes.mjs: a record of a login that may not see prices may not carry one (forbidden_price).
       if (!view.seePrices && carries(r)) { rejected.push({ id: r.id, reason: 'forbidden_price' }); continue; }
       const why = this.refuse(r);
@@ -89,7 +95,7 @@ export class FakeServer {
     if (this.lose > 0 && recs.length) { this.lose -= 1; throw new TypeError('fetch failed'); }
     const page = this.rows.map((x) => x.rec).filter((x) => (x.serverSeq ?? 0) > body.since && x.unitId === unit).slice(0, Math.min(body.limit ?? 500, 500));
     const known = this.old ? undefined : [...new Set(recs.map((r) => r.id))].map((id) => this.get(id)?.rec).filter((x): x is Rec => Boolean(x) && x!.unitId === unit).map((x) => this.shown(x, view));
-    const res = { accepted, rejected, records: page.map((x) => this.shown(x, view)), cursor: page.length ? page[page.length - 1].serverSeq : body.since, view, ...(known ? { known } : {}) };
+    const res = { accepted, rejected, records: page.map((x) => this.shown(x, view)), cursor: page.length ? page[page.length - 1].serverSeq : body.since, view, ...(known ? { known } : {}), ...(this.org ? { org: { ...this.org } } : {}) };
     if (this.hold) await this.hold(body, nth);
     return new Response(JSON.stringify(res), { status: 200, headers: { 'Content-Type': 'application/json' } });
   });

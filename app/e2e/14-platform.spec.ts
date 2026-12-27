@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { FOUNDER, createOrg, openInvite, loginAs, localRecords, synced, settled, isDesktop, attRow, markRadio } from './fixtures';
+import { FOUNDER, createOrg, openInvite, loginAs, localRecords, synced, settled, isDesktop, attRow, markRadio, syncDone } from './fixtures';
 
 const setOrg = async (page: Page, adminToken: string, unitId: string, body: Record<string, unknown>) => {
   const r = await page.request.post(`/api/admin/units/${unitId}/org`, { headers: { Authorization: `Bearer ${adminToken}` }, data: body });
@@ -88,7 +88,9 @@ test('module off: menu and screen gone, offline entry refused with a readable re
   await page.goto('/settings');
   await expect(page.getByTestId('modules-card')).toContainText('तैयार माल कैटलॉग');
   await setOrg(page, org.adminToken, org.unitId, { modules: { catalogue: true }, reason: 'back on' });
-  await expect(async () => { await page.reload(); await synced(page); await expectMenu(page, 'कालीन कैटलॉग', true); }).toPass({ timeout: 30_000 });
+  // #27: the refused carpet stays on this device and listed, so the badge shows it instead of "synced".
+  await expect(async () => { await page.reload(); await syncDone(page); await expectMenu(page, 'कालीन कैटलॉग', true); }).toPass({ timeout: 30_000 });
+  await expect(page.getByTestId('sync-refused')).toBeVisible();
 });
 
 /** AC9: pause → banner, no new entries, data visible; active again → normal. */

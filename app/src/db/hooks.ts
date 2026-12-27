@@ -4,16 +4,30 @@ import { db } from './db';
 import type { Rec } from './types';
 import { getStoredSession } from '../lib/session-store';
 import { evidenceReasons, listEvidence } from '../sync/state';
-import { redact, viewerSeesPrices } from './redact';
+import { hideOthersRefused, redact, viewerSeesPrices } from './redact';
+import { EMPTY_QUEUE, readDeviceQueue, type DeviceQueue } from './queue';
 
 export { useSession } from '../app/session';
+
+/**
+ * #27: what this device still holds back for the logged-in user (db/queue.ts): own waiting entries, held, paused,
+ * other logins' entries, refusals this login may see. Live: follows every write to records, photos and seen marks.
+ */
+export function useDeviceQueue(): DeviceQueue {
+  const q = useLiveQuery(async () => {
+    const s = getStoredSession();
+    return s ? readDeviceQueue(s.unitId, s.userId, s.role) : EMPTY_QUEUE;
+  }, []);
+  return q ?? EMPTY_QUEUE;
+}
 
 /** Live list of every record of the active unit, sorted by `at` ascending. */
 export function useRecords(): Rec[] {
   const rows = useLiveQuery(async () => {
     const session = getStoredSession();
     if (!session) return [];
-    const rows = await db.records.where('unitId').equals(session.unitId).toArray();
+    // #27: an entry the server refused is shown only to its author and the owner (it exists on this device only).
+    const rows = hideOthersRefused(await db.records.where('unitId').equals(session.unitId).toArray(), session.userId, session.role);
     rows.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
     return rows;
   }, []);

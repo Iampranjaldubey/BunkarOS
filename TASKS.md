@@ -131,3 +131,14 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 80 | E-001 | Review round 4, blocker 2: explicit `client_outdated` state, lasting translated notice, Update after the new service worker is active, no reload over unsaved input | DONE: pre-fix production build showed no notice after 3 refused syncs and its service worker reload wiped a typed name; outdated.test 2/2; e2e 32 (production builds, service worker) 1/1 ×3 |
 | 81 | E-001 | Review round 4 docs: SPECS sync integrity, ARCHITECTURE §13, decisions E-001, deploy.md release notice, DEPLOY-OCI | DONE |
 | 82 | E-001 | Review round 5: no automatic reload on any service-worker update (own, controllerchange, other tab); Update always asks; Cancel keeps the page | DONE: round-4 build reloaded both tabs and lost a dropdown and a button choice; e2e 32 1/1 ×3 after; outdated.test 2/2 |
+
+## Round 11 — Sprint 2: offline entry preservation and truthful sync status (#26, #27, #28; owner 2026-12-25; branch `fix/26-28-sync-truth` from 4c12289, not committed)
+| # | Spec | Deliverable | Status | Evidence |
+|---|---|---|---|---|
+| 83 | — | Issues #26 (paused entries lost), #27 (badge not truthful), #28 (failed save silent) | DONE | GitHub issues |
+| 84 | Sync (Sprint 2) | #26: `org_paused` held and sent once when active; legacy refusals recovered only when intact, not reversed, not entered again; `module_off` stays refused | DONE | paused.test 4/4 (3 of 4 failed before) · e2e 33 #26 2/2 |
+| 85 | Sync (Sprint 2) | #27: `syncStatus()`; unfinished cycles (pull, photo) are errors; last finished sync per unit; refused entries and photos for author and owner only, banner, log filter, "seen"; other logins' entries by name; logout warning | DONE | status.test 7/7, queue.test 3/3 · e2e 33 #27 6/6 |
+| 86 | Sync (Sprint 2) | #28: `LocalSaveError`, "not saved on this device" toast, form kept | DONE | save-error.test 2/2 · e2e 33 #28 2/2 |
+| 87 | — | Verify | DONE | Vitest 163/163 · typecheck 0 · lint 0 errors / 54 warnings · build OK (scratch) · full Playwright 89 passed, 2 skipped (30, 32), then 30 and 32 with scratch builds 2/2 · e2e 33 10/10 ×3 |
+| 88 | — | Hindi and Hinglish proofreading of `i18n/truth.*.ts` (#9) | TODO | |
+| 89 | — | Commit, push, PR `Fixes #26, #27, #28` (after #25) | TODO | waits for independent approval |

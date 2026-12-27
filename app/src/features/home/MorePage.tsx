@@ -5,13 +5,15 @@ import { Card } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { MORE } from '../../components/ui/nav-items';
 import { useSession } from '../../app/session';
+import { useRequestLogout } from '../../app/logout';
 import { useT } from '../../i18n';
 import { useCanSee, useModule } from '../../app/useCan';
 
 /** Phone "More" menu: every destination not on the bottom bar, plus logout. */
 export default function MorePage() {
   const { t } = useT();
-  const { role, user, logout } = useSession();
+  const { role, user } = useSession();
+  const logout = useRequestLogout(); // #27: warns when this login has unsent entries
   const on = useModule();
   const see = useCanSee();
   const items = MORE.filter((it) => (!it.module || on(it.module)) && (!it.action || see(it.action)));

@@ -5,8 +5,8 @@ import type { Table } from 'dexie';
 import { db, type MetaRow } from '../db/db';
 import type { Rec, OperatorPerms, Role, SettingP } from '../db/types';
 import { uuid } from '../domain/ids';
-import { hiddenKeys, carriesProtected } from './protected';
-import type { RecoveryKind, SyncEvidence, SyncView, UnitSyncState } from './types';
+import { hiddenKeys, carriesProtected, strippableFields } from './protected';
+import type { OrgInfo, RecoveryKind, SyncEvidence, SyncView, UnitSyncState } from './types';
 import { bindTab, getTabBinding, setStoredSession, clearStoredSession } from '../lib/session-store';
 
 // ---------------- keys ----------------
@@ -21,6 +21,10 @@ export const evidencePrefix = (unitId: string, recordId?: string) => `${EVIDENCE
 export const LEGACY = { cursor: 'cursor', view: 'sync.view', conflictPrefix: 'sync.conflict.' } as const;
 /** Refusals that mean "not allowed under the permissions of the moment": the entry is held, never dropped (R3-01). */
 export const HOLD_REASONS = new Set(['forbidden_price', 'forbidden_permission']);
+/** #26: the organisation is not active. The entry is held, for every login, until an answer says it is active. */
+export const PAUSE_REASON = 'org_paused';
+/** #26: what an entry held because of the organisation is held under (compared with the status this device knows). */
+export const orgStamp = (status: string | null | undefined) => `org:${status ?? 'unknown'}`;
 export { hiddenKeys } from './protected';
 
 // ---------------- records ----------------
@@ -189,11 +193,55 @@ export async function migrateUnitStateTx(t: Tables, unitId: string): Promise<Uni
   await saveUnitStateTx(st, t);
   return st;
 }
-/** Inside a transaction: refused entries that only lacked permission become pending again, whole, and held. */
+/**
+ * Inside a transaction: refused entries that only lacked permission become pending again, whole, and held.
+ * #26: an entry an older app refused with `org_paused` (it was never stored: the server checks the pause only for ids
+ * it does not hold) becomes pending again and held until the organisation is active, but only when it is sure to be
+ * the entry as it was written (`intactRefusal`), it was not reversed on this device, and the same entry was not
+ * entered again later (`enteredAgain`). Anything else stays refused and listed; nothing missing is filled in. Each
+ * one is checked once (`reconcileCheckedAt`).
+ */
 export async function holdRefusalsTx(t: Tables, unitId: string): Promise<number> {
-  return t.records.where('sync').equals('rejected').filter((r) => r.unitId === unitId && HOLD_REASONS.has(r.rejectReason ?? '')).modify((r) => {
+  const n = await t.records.where('sync').equals('rejected').filter((r) => r.unitId === unitId && HOLD_REASONS.has(r.rejectReason ?? '')).modify((r) => {
     r.held = r.rejectReason as Rec['held']; r.heldUnder = 'refused'; r.sync = 'pending'; delete r.rejectReason;
   });
+  const paused = await t.records.where('sync').equals('rejected').filter((r) => r.unitId === unitId && r.rejectReason === PAUSE_REASON && !r.reconcileCheckedAt).toArray();
+  if (!paused.length) return n;
+  const unit = await t.records.where('unitId').equals(unitId).toArray();
+  const reversed = new Set(unit.filter((r) => r.type === 'reversal' && r.sync !== 'rejected').map((r) => (r.payload as { targetId?: string })?.targetId));
+  let m = 0;
+  for (const r of paused) {
+    if (intactRefusal(r) && !reversed.has(r.id) && !enteredAgain(r, unit)) {
+      const { rejectReason: _r, reconcileCheckedAt: _c, ...rest } = r;
+      await t.records.put({ ...rest, sync: 'pending', held: PAUSE_REASON, heldUnder: 'refused' });
+      m += 1;
+    } else {
+      await t.records.put({ ...r, reconcileCheckedAt: new Date().toISOString() });
+    }
+  }
+  return n + m;
+}
+/**
+ * #26: a refused copy is the entry as written only when nothing could have been removed from it. Before #26 the app
+ * removed PIN fields and hidden prices from refused copies, always all of a type's fields at once. So a type with no
+ * such field is whole, and a copy that still has at least one of them was never stripped. A copy with none of them
+ * may have lost an amount (an order's price, a carpet's cost) and is never sent again.
+ */
+export function intactRefusal(r: Rec): boolean {
+  if (!isObj(r.payload)) return false;
+  const fields = strippableFields(r.type);
+  return fields.length === 0 || fields.some((k) => (r.payload as Record<string, unknown>)[k] !== undefined);
+}
+/** Free-text and generated fields left out when deciding whether an entry was entered again. */
+const REENTRY_IGNORED = new Set(['entityId', 'note', 'notes', 'accessCode']);
+const reentryKey = (r: Rec) => canonicalJson({ type: r.type, payload: isObj(r.payload) ? Object.fromEntries(Object.entries(r.payload).filter(([k]) => !REENTRY_IGNORED.has(k))) : r.payload });
+/**
+ * #26: the user entered the same thing again after it was refused (same type and content, a later time; for entries
+ * of a day, the same day). Sending the refused one too would count it twice, for example an advance paid out once.
+ */
+function enteredAgain(r: Rec, unit: Rec[]): boolean {
+  const key = reentryKey(r);
+  return unit.some((x) => x.id !== r.id && x.type === r.type && x.sync !== 'rejected' && x.at > r.at && (isObj(r.payload) && 'entityId' in r.payload ? true : x.day === r.day) && reentryKey(x) === key);
 }
 async function ensureUnitStateTx(unitId: string): Promise<UnitSyncState> {
   const st = (await db.meta.get(unitStateKey(unitId)))?.value as { v?: number } | undefined;
@@ -242,9 +290,12 @@ export async function changeViewTx(unitId: string, st: UnitSyncState, view: Sync
 }
 
 // ---------------- held entries (R3-01) ----------------
-/** What the current login may send, from the server's last view and the latest unit setting on this device. */
-export interface PushPolicy { role: Role | null; seePrices: boolean; addEntries: boolean; stamp: string }
-export function pushPolicy(role: Role | null, st: UnitSyncState | undefined, setting: { at: string; payload: SettingP } | undefined): PushPolicy {
+/**
+ * What the current login may send, from the server's last view, the latest unit setting on this device and (#26) the
+ * organisation's status from the last answer.
+ */
+export interface PushPolicy { role: Role | null; seePrices: boolean; addEntries: boolean; stamp: string; org: OrgInfo['status'] | null }
+export function pushPolicy(role: Role | null, st: UnitSyncState | undefined, setting: { at: string; payload: SettingP } | undefined, org: OrgInfo['status'] | null = null): PushPolicy {
   const perms: Partial<OperatorPerms> = setting?.payload?.operatorPerms ?? {};
   const owner = role === 'owner';
   return {
@@ -252,19 +303,32 @@ export function pushPolicy(role: Role | null, st: UnitSyncState | undefined, set
     seePrices: owner || (st?.view?.seePrices !== false && perms.seePrices !== false),
     addEntries: owner || perms.addEntries !== false,
     stamp: `${setting?.at ?? ''}|${st?.view ? Number(st.view.seePrices) : '-'}`,
+    org,
   };
 }
+/** #26: the organisation's status as this device last heard it (`bunkar.org`, kept for offline use), or null. */
+export async function knownOrgStatus(): Promise<OrgInfo['status'] | null> {
+  const v = (await db.meta.get('bunkar.org'))?.value as Partial<OrgInfo> | undefined;
+  return v?.status === 'active' || v?.status === 'paused' || v?.status === 'invited' ? v.status : null;
+}
 /**
- * Why this unsent entry is held instead of sent, or null. The owner, and a device with no login yet (bootstrap), are
- * never held. An entry the server refused for lack of permission stays held until the setting or the view changes.
+ * Why this unsent entry is held instead of sent, or null.
+ * - #26: while this device knows the organisation is paused, every login's entries wait (the server would refuse
+ *   them). An entry the server refused as paused waits until the status this device knows changes.
+ * - The owner, and a device with no login yet (bootstrap), are never held for permissions. An entry the server
+ *   refused for lack of permission stays held until the setting or the view changes.
  */
 export function holdReason(r: Rec, p: PushPolicy): Rec['held'] | null {
+  if (p.org === 'paused') return PAUSE_REASON;
+  if (r.held === PAUSE_REASON && r.heldUnder === orgStamp(p.org)) return PAUSE_REASON;
   if (!p.role || p.role === 'owner') return null;
-  if (r.held && r.heldUnder === p.stamp) return r.held; // refused by the server under these exact rules: wait for a change
+  if (r.held && r.held !== PAUSE_REASON && r.heldUnder === p.stamp) return r.held; // refused by the server under these exact rules: wait for a change
   if (!p.addEntries) return 'forbidden_permission';
   if (!p.seePrices && carriesProtected(r.type, r.payload)) return 'forbidden_price';
   return null;
 }
+/** What an entry held for `why` is held under. */
+export const holdStamp = (why: NonNullable<Rec['held']>, p: PushPolicy) => (why === PAUSE_REASON ? orgStamp(p.org) : p.stamp);
 /** Unsent entries of another login than `userId` that carry protected fields (they block a switch to a non-owner). */
 export async function protectedUnsentOfOthers(unitId: string, userId: string | null): Promise<number> {
   return db.records.where('sync').equals('pending').filter((r) => r.unitId === unitId && r.by !== userId && carriesProtected(r.type, r.payload)).count();

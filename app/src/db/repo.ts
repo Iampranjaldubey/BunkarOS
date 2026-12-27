@@ -4,7 +4,7 @@ import { uuid, istDay } from '../domain/ids';
 import { getDeviceId, getStoredSession, tabWasSwitched } from '../lib/session-store';
 import { readUnitState, recoveryOf, tabIsCurrent } from '../sync/state';
 import { MASTER_TYPES, writeBlock } from '../domain/recovery';
-import { redactForViewer } from './redact';
+import { redactForViewer, hideOthersRefused } from './redact';
 
 /** #24 (R3-03): the write waits until this device's data is checked or its prices are back (domain/recovery.ts). */
 export class WriteBlockedError extends Error {
@@ -14,6 +14,13 @@ export class WriteBlockedError extends Error {
 /** #24 (R3-02): this tab runs as a login that is no longer the active one in this browser profile. */
 export class StaleTabError extends Error {
   constructor() { super('stale_tab'); this.name = 'StaleTabError'; }
+}
+/**
+ * #28: saving on this device failed (storage full, IndexedDB error). Nothing was stored. The screen says so
+ * (app/AppLayout.tsx) and the form keeps what was typed.
+ */
+export class LocalSaveError extends Error {
+  constructor(cause: unknown) { super('local_save_failed', { cause }); this.name = 'LocalSaveError'; }
 }
 
 // The sync client registers here so a save is pushed within a second when online
@@ -50,17 +57,22 @@ export async function addRecord<P>(type: RecordType, payload: P, opts: AddRecord
     ...(opts.replaces ? { replaces: opts.replaces } : {}),
   };
   // #24: one transaction checks who writes and whether this kind of entry may be saved now, and writes it.
-  await db.transaction('rw', db.records, db.meta, async () => {
-    if (!opts.as) {
-      if (!(await tabIsCurrent(by, unitId))) throw new StaleTabError();
-      const entityId = (payload as { entityId?: unknown } | null)?.entityId;
-      const isEdit = MASTER_TYPES.has(type) && typeof entityId === 'string'
-        && (await db.records.where('type').equals(type).filter((r) => r.unitId === unitId && r.sync !== 'rejected' && (r.payload as { entityId?: unknown })?.entityId === entityId).count()) > 0;
-      const why = writeBlock(type, recoveryOf(await readUnitState(unitId)), isEdit);
-      if (why) throw new WriteBlockedError(why);
-    }
-    await db.records.put(rec as Rec);
-  });
+  try {
+    await db.transaction('rw', db.records, db.meta, async () => {
+      if (!opts.as) {
+        if (!(await tabIsCurrent(by, unitId))) throw new StaleTabError();
+        const entityId = (payload as { entityId?: unknown } | null)?.entityId;
+        const isEdit = MASTER_TYPES.has(type) && typeof entityId === 'string'
+          && (await db.records.where('type').equals(type).filter((r) => r.unitId === unitId && r.sync !== 'rejected' && (r.payload as { entityId?: unknown })?.entityId === entityId).count()) > 0;
+        const why = writeBlock(type, recoveryOf(await readUnitState(unitId)), isEdit);
+        if (why) throw new WriteBlockedError(why);
+      }
+      await db.records.put(rec as Rec);
+    });
+  } catch (e) {
+    if (e instanceof WriteBlockedError || e instanceof StaleTabError) throw e;
+    throw new LocalSaveError(e); // #28: the device could not store it
+  }
   onWrite?.();
   return rec;
 }
@@ -82,5 +94,6 @@ export async function replaceRecord<P>(old: Rec, type: RecordType, payload: P, o
 export async function allRecords(): Promise<Rec[]> {
   const session = getStoredSession();
   if (!session) return [];
-  return redactForViewer(session.unitId, session.role, await db.records.where('unitId').equals(session.unitId).toArray());
+  const rows = hideOthersRefused(await db.records.where('unitId').equals(session.unitId).toArray(), session.userId, session.role);
+  return redactForViewer(session.unitId, session.role, rows);
 }

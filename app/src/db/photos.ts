@@ -2,6 +2,7 @@ import { db } from './db';
 import type { PhotoRow } from './types';
 import { uuid } from '../domain/ids';
 import { getStoredSession } from '../lib/session-store';
+import { LocalSaveError } from './repo';
 
 const MAX_DIM = 1280;
 const JPEG_QUALITY = 0.7;
@@ -86,7 +87,7 @@ export async function savePhoto(file: File | Blob): Promise<string> {
     at: new Date().toISOString(),
     sync: 'pending',
   };
-  await db.photos.put(row);
+  try { await db.photos.put(row); } catch (e) { throw new LocalSaveError(e); } // #28: the device could not store it
   return id;
 }
 

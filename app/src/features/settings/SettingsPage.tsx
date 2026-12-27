@@ -20,6 +20,7 @@ import { WageRulesCard, OperatorsCard } from './RulesCards';
 import { unitRules } from '../../domain/settings';
 import { hashPin } from '../../lib/pin';
 import { getUnitMeta, useSession } from '../../app/session';
+import { useRequestLogout } from '../../app/logout';
 import { authedFetch } from '../../sync';
 import { useT } from '../../i18n';
 import { useEffect } from 'react';
@@ -36,7 +37,8 @@ export function applyTheme(th: Theme) {
 
 export default function SettingsPage() {
   const { t, lang } = useT();
-  const { role, logout } = useSession();
+  const { role } = useSession();
+  const logout = useRequestLogout(); // #27: warns when this login has unsent entries
   const toast = useToast();
   const recs = useRecords();
   const settings = useMemo(() => getSettings(recs), [recs]);

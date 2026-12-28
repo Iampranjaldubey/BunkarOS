@@ -9,5 +9,13 @@ const d = {
   'order.shareText': '*{unit}*\nOrder {orderNo} — {design} {size}\nTotal {qty} · Delivered {delivered} · Pending {pending}\nStatus: {status}\nDue: {due}',
   'order.tooMany': 'Cannot deliver more than pending ({pending})', 'order.noBuyer': 'Add a buyer first', 'order.newBuyer': 'New buyer',
   'buyer.title': 'Buyers', 'buyer.name': 'Name / firm', 'buyer.phone': 'Phone', 'buyer.city': 'City', 'buyer.empty': 'No buyers yet', 'buyer.orders': '{n} orders',
+  // Sprint 4A (L-001, #35, #44, #48)
+  'order.belowDelivered': '{n} already delivered; the order cannot be smaller',
+  'log.undo.below_delivered': '{n} already delivered. Undoing this would leave the order smaller than that. Undo deliveries first.',
+  'log.undo.order_has_deliveries': '{n} already delivered on this order. Undo the deliveries first, then the order.',
+  'reject.below_delivered': 'The order would be smaller than what was delivered; the entry was not saved',
+  'reject.order_has_deliveries': 'This order has deliveries; undo them first. The entry was not saved',
+  'reject.unknown_order': 'This order does not exist; the entry was not saved',
+  'reject.unknown_target': 'The entry to undo was not saved, so this was not saved either',
 } as const;
 export default d;

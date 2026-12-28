@@ -308,12 +308,16 @@ async function syncUnit(db, req, keyUnit, body) {
   // SPEC-M15: catalogue balances and reservations, only when this push touches the catalogue or orders.
   const catalogue = needsCatalogue(incoming) ? await loadCatalogue(db, unitId) : null;
   // Lazy helpers for rules that need other records.
+  // #48: a reversal's target is a stored record, or one accepted earlier in this push (added below when it is accepted);
+  // an entry the server refuses in this push is never a target, so undoing it gives nothing back.
+  const inPushTargets = new Set();
   if (incoming.some((r) => r?.type === 'reversal')) {
     ctx.targets = new Map();
+    ctx.undone = await reversedTargetIds(db, unitId); // #49: entries already undone; another undo of one changes nothing
     for (const r of incoming) if (r?.type === 'reversal' && typeof r.payload?.targetId === 'string') {
       const row = await getRecordById(db, r.payload.targetId);
       if (row) ctx.targets.set(r.payload.targetId, row.json);
-      else { const local = incoming.find((x) => x?.id === r.payload.targetId); if (local) ctx.targets.set(r.payload.targetId, local); }
+      else inPushTargets.add(r.payload.targetId);
     }
   }
   // Sprint 3 (#30, #33, H-001): worker, setting and item versions and which items have moved, when this push may change them or pays a month.
@@ -364,31 +368,34 @@ async function syncUnit(db, req, keyUnit, body) {
     }
     const verdict = evaluate(toCheck, ctx);
     if (!verdict.ok) { rejected.push({ id: rec?.id, reason: verdict.reason }); continue; }
+    // #49: an undo of an entry that is already undone is stored as written but changes nothing.
+    const target = rec.type === 'reversal' ? ctx.targets?.get(rec.payload.targetId) : undefined;
+    const live = target && !ctx.undone?.has(rec.payload.targetId) ? target : undefined;
     if (catalogue) {
-      const why = catalogueCheck(catalogue, toCheck, toCheck.type === 'reversal' ? ctx.targets?.get(toCheck.payload.targetId) : undefined);
+      const why = catalogueCheck(catalogue, toCheck, live);
       if (why) { rejected.push({ id: rec.id, reason: why }); continue; }
     }
     const stored = { ...toCheck, sync: 'synced' }; delete stored.rejectReason;
     // #24: the digest is of `rec`, the record as submitted, not of `stored`, which the server may have completed.
     if (!(await insertRecord(db, { id: rec.id, unitId, type: rec.type, rec: stored, digest: submissionDigest(rec) }))) { rejected.push({ id: rec.id, reason: 'duplicate_id' }); continue; }
     accepted.push(rec.id); ctx.batch.ids.add(rec.id);
+    if (inPushTargets.has(rec.id)) ctx.targets.set(rec.id, toCheck); // #48: now a valid target for an undo later in this push
     if (rec.type === 'period_lock') ctx.locked.add(rec.payload.month);
     // Keep the batch view current: later records in the same push see this one.
     const move = ctx.stock ? stockMove(rec) : null;
     if (move) ctx.stock.set(move.itemId, (ctx.stock.get(move.itemId) ?? 0) + move.delta);
-    if (rec.type === 'reversal') {
-      const target = ctx.targets?.get(rec.payload.targetId);
-      if (target?.type === 'period_lock' && target.payload?.month) { ctx.locked.delete(target.payload.month); ctx.relocked.add(target.payload.month); } // unlock reopens the month
-      if (target?.type === 'wage_payment' && target.payload) { const k = `${target.payload.workerId}|${target.payload.month}`; ctx.paid.delete(k); ctx.batch.paid.delete(k); ctx.reversedPaid.add(k); }
-      const undone = ctx.stock && target ? stockMove(target) : null;
+    if (live) {
+      ctx.undone.add(rec.payload.targetId);
+      if (live.type === 'period_lock' && live.payload?.month) { ctx.locked.delete(live.payload.month); ctx.relocked.add(live.payload.month); } // unlock reopens the month
+      if (live.type === 'wage_payment' && live.payload) { const k = `${live.payload.workerId}|${live.payload.month}`; ctx.paid.delete(k); ctx.batch.paid.delete(k); ctx.reversedPaid.add(k); }
+      const undone = ctx.stock ? stockMove(live) : null;
       if (undone) ctx.stock.set(undone.itemId, (ctx.stock.get(undone.itemId) ?? 0) - undone.delta);
     }
-    applyHistory(ctx.history, toCheck, rec.type === 'reversal' ? ctx.targets?.get(rec.payload.targetId) : undefined);
+    applyHistory(ctx.history, toCheck, live);
     if (rec.type === 'user') batchUsers.set(toCheck.payload.entityId, toCheck.payload);
     if (catalogue) {
       applyCatalogue(catalogue, toCheck, 1);
-      const target = rec.type === 'reversal' ? ctx.targets?.get(rec.payload.targetId) : undefined;
-      if (target) applyCatalogue(catalogue, target, -1);
+      if (live) applyCatalogue(catalogue, live, -1);
     }
   }
 

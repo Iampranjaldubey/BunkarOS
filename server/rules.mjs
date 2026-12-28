@@ -158,7 +158,11 @@ export function evaluate(rec, ctx) {
       if (target) {
         // SPEC-M16 §2: nobody (not even the owner) can change a locked month by reversing an entry in it.
         // The lock's own reversal (= unlock) is the way in.
-        if (target.type !== 'period_lock' && lockMonthsOf(target).some((m) => ctx.locked.has(m))) return bad('period_locked');
+        // #49: an undo of an entry that is already undone (stored, or earlier in this push) changes nothing, so it
+        // cannot change a locked month; only this check is skipped. Login, permission, module, target, reason and
+        // role checks still apply, and routes.mjs applies no effect for it.
+        const alreadyUndone = ctx.undone?.has(p.targetId) === true;
+        if (!alreadyUndone && target.type !== 'period_lock' && lockMonthsOf(target).some((m) => ctx.locked.has(m))) return bad('period_locked');
         if (ctx.hasUsers && ctx.auth.role !== 'owner') {
           if (OWNER_ONLY_TARGETS.has(target.type)) return bad('forbidden_reversal');
           // SPEC-M16 §5: own entries from today ("today" = the server's IST date) …

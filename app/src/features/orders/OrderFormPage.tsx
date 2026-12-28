@@ -15,6 +15,7 @@ import { useRecords } from '../../db/hooks';
 import { addRecord } from '../../db/repo';
 import type { OrderP } from '../../db/types';
 import { listBuyers, listOrders, nextOrderNo } from '../../domain/masters';
+import { activeDelivered, orderVersionProblem } from '../../domain/orders';
 import { rupeesToPaise, formatINR } from '../../domain/money';
 import { uuid, todayIST, addDays } from '../../domain/ids';
 import { useT } from '../../i18n';
@@ -59,6 +60,8 @@ function OrderForm({ id }: { id?: string }) {
     if (!shownOrderNo.trim()) e.orderNo = t('valid.required');
     if (!design.trim()) e.design = t('valid.required');
     if (!Number.isInteger(q) || q <= 0) e.qty = t('valid.positive');
+    // #44: an edit may not leave the order below what was delivered (the server refuses it too).
+    else if (existing && orderVersionProblem(recs, { ...existing, qty: q })) e.qty = t('order.belowDelivered', { n: activeDelivered(recs, existing.entityId) });
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)) e.dueDate = t('valid.date');
     setErrors(e); if (Object.keys(e).length) return;
     setBusy(true);

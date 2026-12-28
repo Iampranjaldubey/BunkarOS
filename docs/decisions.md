@@ -396,3 +396,30 @@ The brief says the code is authoritative about the data model, so record the dif
   - **The worker's own page** receives the worker's own versions (`workerVersions`, never the access code) so it can show each month at its rate.
 - **Known limit until Sprint 9 (#37):** a monthly worker who joins or leaves mid-month is shown the full month's salary; since #31 a worker deactivated mid-month also stays in that month at full salary. The owner corrects it with a wage-line override and a reason.
 - **Evidence:** WATCHINGLOGS.md 2026-12-26.
+
+## Limits decisions (Sprint 4)
+
+### L-001 Stock by date, delivery limits and advance recovery (#34, #35, #36, #44, #46, #47, #48, #49)
+- **Status:** D1 to D6 decided by owner (2026-12-28) on the Sprint 4 plan. The engineering choices under "Chosen here" need confirmation.
+- **Owner decisions:**
+  - **D1 (#36):** a late payment of a month recovers only advances dated on or before that month's last day (option A).
+  - **D2 (#36):** the owner may still change the recovery line with an explicit reason, up to the available wages and the outstanding advances.
+  - **D3 (#34):** stock is compared at the end of each business day. An entry or an undo that takes stock out at day D is refused (`insufficient_stock`) when any day's closing balance from D onward would go below zero, unless the owner overrides with a reason (the same `allowNegative` and `overrideReason` as today). Days that are already negative block only entries that take more stock out on those days.
+  - **D4 (#46):** the server refuses a recovery above the worker's outstanding advances, and the undo of an advance that was already recovered.
+  - **D5 (#44):** an order edit or an order undo that would leave the order below its active delivered quantity is refused. Reserved carpets do not count toward that floor.
+  - **D6:** the problems found in the plan are raised as their own issues (#44, #45, #46, #47). Found while fixing #35: #48, #49 and #50; found in the independent verification: #51 (test interaction).
+- **Sprint 4A, delivery integrity (#35, #44, #47; owner 2026-12-28):**
+  - Every delivery is checked on the server against the order's pending quantity: plain deliveries, deliveries from a legacy finished item and catalogue deliveries. A delivery for an order the unit does not have, or whose versions were all undone, is refused (`unknown_order`); one above the pending quantity is refused (`exceeds_order`), also the second of two in one push or from two devices. There is no owner override and no tolerance. The catalogue's reservation and stock limits stay as they were.
+  - An order version whose quantity is below the active delivered quantity is refused (`below_delivered`). An order undo that would bring back such a quantity is refused (`below_delivered`); one that would leave active deliveries without an order is refused (`order_has_deliveries`). The phone says what to undo first.
+  - Undoing an order version in a push brings back the previous active version for the rest of that push, or no order when none is left (#47). Undoing a delivery gives its quantity back to the order.
+  - Refused entries stay on the device, listed with their reason (Sprint 2); they never count in a total.
+- **Chosen here (needs confirmation):**
+  - **Current version of an order** for these checks: the latest by entry time (`at`), the same version the order list and order page show. The month sheets keep H-001's version as of the month end.
+  - **Orders that are already over-delivered** (older data): nothing stored is changed. Further deliveries are refused (pending is 0). An order version or undo that does not lower the quantity is accepted even while it stays below the delivered quantity, so a raise toward the delivered quantity, a due-date or note edit, and undoing deliveries stay possible. Lowering the quantity further is refused.
+  - **An undo of an entry sent in the same push** is accepted only when that entry was accepted earlier in the push; otherwise it is refused (`unknown_target`). Before, the undo of an entry the server had just refused was accepted and gave back a quantity that had never been taken, so a later delivery in the same push could exceed the order (#48). The same applies to stock.
+  - **A second undo of an entry that is already undone** (stored or earlier in the push) is stored as written but changes nothing; it is not refused, so a harmless duplicate undo from two devices is not shown as refused (#49). Before, it took the entry's effect back again for the rest of the push. This holds also when the entry's month was locked after the first undo (independent verification, 2026-12-28): for such an undo only the locked-month check is skipped, because it changes nothing; login, "add entries", operator undo rights, module, reason, target existence and the unit are checked as for any undo. A first undo in a locked month stays refused, and a second undo of a reversed month lock does not unlock the month.
+  - **Test fixture (#50):** `server/test/integrity.test.mjs` AC4 delivered to orders that did not exist; it now creates them first, with its assertions unchanged. `ord-1` orders exactly the 2 pieces on hand, so the refused delivery of 3 exceeds both the stock and the order and checks that the stock rule answers first.
+  - **Test interaction (#51):** Playwright's `fill` selects the field and types in two separate steps; an edit form fills its fields from the stored record just after its first render, so a value arriving in between is kept and the typed text appended (20 → 2012). The app keeps what a person types (a key press marks the field touched). e2e 35 waits for the stored value before filling; older specs are #51. No production change.
+  - **A delivery from a legacy finished item** that exceeds both the item's stock and the order is refused with `insufficient_stock`, because the stock rule runs first, as before.
+- **Not in Sprint 4A:** dated stock checks (#34), advance recovery (#36, #46), the locked-month stock question (#45), atomic correction groups (Sprint 5).
+- **Evidence:** WATCHINGLOGS.md 2026-12-28.

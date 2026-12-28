@@ -83,6 +83,10 @@ test('AC4: stock cannot go below zero unless the owner overrides with a reason',
   assert.deepEqual(reasons(body), [], 'reversal of an out frees the stock in the same push');
   // Delivery from a finished item: 2 pieces on hand, deliver 3 refused, 2 accepted.
   const carpet = 'fin-' + Date.now();
+  // #50: since #35 every delivery needs its order. ord-1 orders exactly the 2 on hand, so the refused 3 exceeds both the
+  // stock and the order, and the stock rule answers first (`insufficient_stock`); ord-2 is larger than its delivery.
+  const order = (entityId, qty) => ({ entityId, buyerId: 'b1', orderNo: entityId, design: 'Kashan', size: '8x10', qty, dueDate: '2027-01-31', receivedOn: istToday() });
+  assert.deepEqual(reasons(await push([o('order', order('ord-1', 2)), o('order', order('ord-2', 50))])), []);
   assert.deepEqual(reasons(await push([o('finished_in', { itemId: carpet, qty: 2000 })])), []);
   assert.deepEqual(reasons(await push([st('delivery', { orderId: 'ord-1', qty: 3, finishedItemId: carpet })], staffToken)), ['insufficient_stock']);
   assert.deepEqual(reasons(await push([st('delivery', { orderId: 'ord-1', qty: 2, finishedItemId: carpet })], staffToken)), []);

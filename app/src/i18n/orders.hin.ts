@@ -9,5 +9,13 @@ const d = {
   'order.shareText': '*{unit}*\nOrder {orderNo} — {design} {size}\nKul {qty} · Deliver {delivered} · Baaki {pending}\nStatus: {status}\nDelivery: {due}',
   'order.tooMany': 'Baaki se zyada nahi de sakte ({pending})', 'order.noBuyer': 'Pehle buyer jodein', 'order.newBuyer': 'Naya buyer',
   'buyer.title': 'Buyer', 'buyer.name': 'Naam / firm', 'buyer.phone': 'Phone', 'buyer.city': 'Shehar', 'buyer.empty': 'Abhi koi buyer nahi', 'buyer.orders': '{n} order',
+  // Sprint 4A (L-001, #35, #44, #48): proofread (#9)
+  'order.belowDelivered': '{n} deliver ho chuke hain, order isse kam nahi ho sakta',
+  'log.undo.below_delivered': '{n} deliver ho chuke hain. Ise wapas lene par order isse kam reh jayega. Pehle delivery wapas lein.',
+  'log.undo.order_has_deliveries': 'Is order par {n} deliver ho chuke hain. Pehle delivery wapas lein, phir order.',
+  'reject.below_delivered': 'Order jitne deliver ho chuke usse kam ho jata, entry save nahi hui',
+  'reject.order_has_deliveries': 'Is order par delivery darj hai, pehle delivery wapas lein; entry save nahi hui',
+  'reject.unknown_order': 'Yeh order maujood nahi hai, entry save nahi hui',
+  'reject.unknown_target': 'Jis entry ko wapas lena tha woh save nahi hui thi, isliye yeh bhi save nahi hui',
 } as const;
 export default d;

@@ -38,6 +38,39 @@ export function orderViews(recs: Rec[], today: string): OrderView[] {
 export function orderView(recs: Rec[], orderId: string, today: string): OrderView | undefined {
   return orderViews(recs, today).find((v) => v.order.entityId === orderId);
 }
+
+// ---------- Sprint 4A (L-001, #44): an order never ends below what was delivered; the server checks the same ----------
+
+export type OrderQtyProblem = '' | 'below_delivered' | 'order_has_deliveries';
+/** Quantity delivered against an order: accepted or pending deliveries that are not undone. */
+export function activeDelivered(recs: Rec[], orderId: string): number {
+  return recsOfType<DeliveryP>(recs, 'delivery').reduce((s, r) => s + (r.payload.orderId === orderId ? r.payload.qty : 0), 0);
+}
+/** Active versions of an order, oldest first; the last is the one in force (latest `at`, a tie goes to the later one). */
+function versions(recs: Rec[], entityId: string): Rec<OrderP>[] {
+  return recsOfType<OrderP>(recs, 'order').filter((r) => r.payload.entityId === entityId);
+}
+const current = (list: Rec<OrderP>[]) => list.reduce<Rec<OrderP> | undefined>((b, r) => (!b || r.at >= b.at ? r : b), undefined);
+/** An order already delivered beyond its quantity (older data) may keep or raise it; only lowering it further is refused. */
+function qtyProblem(delivered: number, nowQty: number, nextQty: number): OrderQtyProblem {
+  return nextQty < delivered && nextQty < nowQty ? 'below_delivered' : '';
+}
+/** '' when `next` may be saved as the order's new version, else why not. */
+export function orderVersionProblem(recs: Rec[], next: OrderP): OrderQtyProblem {
+  return qtyProblem(activeDelivered(recs, next.entityId), current(versions(recs, next.entityId))?.payload.qty ?? 0, next.qty);
+}
+/** '' when `target` may be undone; only the order version in force is checked (undoing an older one changes nothing). */
+export function orderUndoProblem(recs: Rec[], target: Rec): OrderQtyProblem {
+  if (target.type !== 'order') return '';
+  const id = (target.payload as OrderP).entityId;
+  const list = versions(recs, id);
+  const now = current(list);
+  if (!now || now.id !== target.id) return '';
+  const next = current(list.filter((r) => r.id !== target.id));
+  const delivered = activeDelivered(recs, id);
+  if (!next) return delivered > 0 ? 'order_has_deliveries' : '';
+  return qtyProblem(delivered, now.payload.qty, next.payload.qty);
+}
 export function orderTimeline(recs: Rec[], orderId: string): TimelineItem[] {
   const out: TimelineItem[] = [];
   for (const r of recsOfType<OrderStatusP>(recs, 'order_status')) if (r.payload.orderId === orderId) out.push({ recId: r.id, day: r.day, at: r.at, by: r.by, kind: 'status', status: r.payload.status, text: r.payload.note });

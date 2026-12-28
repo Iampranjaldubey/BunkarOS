@@ -23,7 +23,7 @@ const bump = (m, k, n) => m.set(k, (m.get(k) ?? 0) + n);
 
 export async function loadCatalogue(db, unitId) {
   const reversed = await reversedTargetIds(db, unitId);
-  const state = { carpets: new Map(), tallies: new Map(), orders: new Map(), delivered: new Map() };
+  const state = { carpets: new Map(), tallies: new Map(), orders: new Map(), orderVersions: new Map(), n: 0, delivered: new Map() };
   const rows = [];
   for (const t of ['carpet', 'order', 'carpet_in', 'carpet_reserve', 'carpet_out', 'delivery']) for (const row of await recordsOfType(db, unitId, t)) if (!reversed.has(row.id)) rows.push(row);
   rows.sort((a, b) => a.seq - b.seq);
@@ -36,12 +36,22 @@ function tally(state, carpetId) {
   if (!x) { x = emptyTally(); state.tallies.set(carpetId, x); }
   return x;
 }
+/** The order version in force: latest `at`, a tie goes to the one applied later (as the app's order list). */
+const currentVersion = (list) => list.reduce((best, v) => (!best || v.at > best.at || (v.at === best.at && v.n > best.n) ? v : best), undefined);
 /** Add (sign 1) or take back (sign −1, a reversal) one record's effect. */
 export function apply(state, rec, sign = 1) {
   const p = rec?.payload; if (!p) return;
   switch (rec.type) {
     case 'carpet': if (sign > 0) { const prev = state.carpets.get(p.entityId); if (!prev || (rec.at || '') >= prev.at) state.carpets.set(p.entityId, { at: rec.at || '', p }); } break;
-    case 'order': if (sign > 0) { const prev = state.orders.get(p.entityId); if (!prev || (rec.at || '') >= prev.at) state.orders.set(p.entityId, { at: rec.at || '', p }); } break;
+    case 'order': {
+      // #47: every active version is kept, so undoing the current one brings back the previous one (or no order).
+      const list = (state.orderVersions.get(p.entityId) ?? []).filter((v) => v.id !== rec.id);
+      if (sign > 0) list.push({ id: rec.id, at: rec.at || '', n: ++state.n, p });
+      state.orderVersions.set(p.entityId, list);
+      const cur = currentVersion(list);
+      if (cur) state.orders.set(p.entityId, cur); else state.orders.delete(p.entityId);
+      break;
+    }
     case 'carpet_in': if (isInt(p.qty)) tally(state, p.carpetId).added += sign * p.qty; break;
     case 'carpet_reserve': if (isInt(p.qty)) bump(tally(state, p.carpetId).R, p.orderId, sign * p.qty); break;
     case 'carpet_out': if (isInt(p.qty)) { const x = tally(state, p.carpetId); if (p.kind === 'sold') x.sold += sign * p.qty; else x.writtenOff += sign * p.qty; } break;
@@ -128,20 +138,50 @@ export function catalogueCheck(state, rec, target) {
       return '';
     }
     case 'delivery': {
-      if (p.carpetId === undefined) return '';
-      if (typeof p.carpetId !== 'string' || !p.carpetId || p.finishedItemId) return 'invalid_delivery';
-      if (!state.carpets.get(p.carpetId)) return 'unknown_carpet';
+      const fromCarpet = p.carpetId !== undefined;
+      if (fromCarpet) {
+        if (typeof p.carpetId !== 'string' || !p.carpetId || p.finishedItemId) return 'invalid_delivery';
+        if (!state.carpets.get(p.carpetId)) return 'unknown_carpet';
+      }
+      // #35: every delivery (plain, legacy finished item, catalogue) stays within the order's pending quantity.
       const pending = orderPending(state, p.orderId);
       if (pending === null) return 'unknown_order';
       if (p.qty > pending) return 'exceeds_order';
-      if (p.qty > reservedFor(state, p.carpetId, p.orderId) + counts(state, p.carpetId).inStock) return 'insufficient_stock';
+      if (fromCarpet && p.qty > reservedFor(state, p.carpetId, p.orderId) + counts(state, p.carpetId).inStock) return 'insufficient_stock';
       return '';
+    }
+    case 'order': {
+      // #44: a version that becomes current may not lower the quantity below what was delivered.
+      const now = state.orders.get(p.entityId);
+      const next = currentVersion([...(state.orderVersions.get(p.entityId) ?? []), { id: rec.id, at: rec.at || '', n: state.n + 1, p }]);
+      return next?.id === rec.id ? qtyProblem(state, p.entityId, now, next) : '';
     }
     case 'reversal': {
       // Taking back carpets that were added must not leave the catalogue below zero (sell or deliver them first).
       if (target?.type === 'carpet_in' && isInt(target.payload?.qty) && counts(state, target.payload.carpetId).inStock - target.payload.qty < 0) return 'insufficient_stock';
+      // #44: undoing the current order version brings back the previous one, which must cover what was delivered.
+      if (target?.type === 'order' && typeof target.payload?.entityId === 'string') {
+        const id = target.payload.entityId;
+        const list = state.orderVersions.get(id) ?? [];
+        const now = state.orders.get(id);
+        if (!list.some((v) => v.id === target.id) || now?.id !== target.id) return ''; // not the version in force: nothing changes
+        const next = currentVersion(list.filter((v) => v.id !== target.id));
+        if (!next) return (state.delivered.get(id) ?? 0) > 0 ? 'order_has_deliveries' : '';
+        return qtyProblem(state, id, now, next);
+      }
       return '';
     }
     default: return '';
   }
+}
+
+/**
+ * #44: '' when the order may go from version `now` to `next`, else 'below_delivered'. The quantity may not end below
+ * the active delivered quantity, except that an order already delivered beyond its quantity (older data) may keep or
+ * raise it: only lowering it further is refused. No current version counts as quantity 0.
+ */
+function qtyProblem(state, orderId, now, next) {
+  const delivered = state.delivered.get(orderId) ?? 0;
+  const q = next.p?.qty ?? 0;
+  return q < delivered && q < (now?.p?.qty ?? 0) ? 'below_delivered' : '';
 }

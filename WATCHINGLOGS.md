@@ -680,3 +680,74 @@
   - Typecheck 0 errors; oxlint on the file 0 errors and 0 warnings.
   - The slowest CI time seen was 5013 ms, so 15 s leaves about three times that.
 - Next: PR `Fixes #42`, CI, merge, main CI and production check. #41 stays for later.
+
+## 2026-12-28 03:50 IST: Sprint 4 decisions, new issues, Sprint 4A branch
+- What:
+  - Recorded the owner's Sprint 4 plan decisions D1–D6 (docs/decisions.md L-001), the Sprint 4A specification (SPECS.md SPEC-M16, "Delivery integrity") and Round 14 on the task board.
+  - Raised #44 (an order can be edited or undone to below what was delivered), #45 (investigation: a back-dated stock entry may change a later locked month), #46 (the server accepts advance recovery above what is owed) and #47 (an order undo within one push leaves its quantity in the delivery check). Before that, searched open and closed issues for each topic: no duplicates.
+  - Branch `fix/35-44-47-delivery-integrity` from `origin/main` 78c783a (clean tree, fetched first), upstream unset so nothing is pushed by accident.
+- Why: owner, 2026-12-28 (Sprint 4A: delivery integrity only).
+- Evidence: `gh issue view 44..47`; `git rev-parse HEAD` = 78c783a; `git status --short` empty before the docs.
+- Next: disposable PostgreSQL 16, failing regression tests, then the corrections. No commit, push or deploy.
+
+## 2026-12-28 05:10 IST: Sprint 4A delivery integrity (#35, #44, #47, #48, #49, #50)
+- What (branch `fix/35-44-47-delivery-integrity` from 78c783a, not committed):
+  - Server `catalogue.mjs`:
+    - every delivery (plain, legacy item, catalogue) is checked: `unknown_order` for an unknown or fully undone order, `exceeds_order` above the pending quantity; the catalogue's reservation and stock checks are unchanged (#35);
+    - every active order version is kept, so an undo brings back the previous one, or no order (#47);
+    - an order version, or an undo of the version in force, that lowers the quantity below the active delivered quantity is refused (`below_delivered`); an undo that leaves deliveries without an order is refused (`order_has_deliveries`); an order already over-delivered may keep or raise its quantity (#44).
+  - Server `routes.mjs`:
+    - an undo's in-push target counts only once that entry is accepted; otherwise the undo is refused (`unknown_target`) (#48);
+    - an undo of an entry already undone is stored but changes nothing (#49).
+  - App:
+    - `domain/orders.ts` `activeDelivered`, `orderVersionProblem`, `orderUndoProblem` (the server's rule);
+    - the order form refuses a quantity below what was delivered;
+    - the entry log's undo sheet explains and disables a refused order undo;
+    - 7 strings in `i18n/orders.{hi,hin,en}.ts`.
+  - Tests:
+    - `server/test/delivery.test.mjs` (14);
+    - `app/src/domain/order-limits.test.ts` (8);
+    - `app/e2e/35-delivery.spec.ts` (2, phone and desktop; the desktop project now includes 35);
+    - #50: `integrity.test.mjs` AC4 creates the orders it delivers to, with its assertions unchanged.
+  - Issues:
+    - #48, #49 and #50 raised during the work, after duplicate searches;
+    - #49's "fixed when" narrowed to "changes nothing" (no refusal).
+  - Docs: decisions L-001, SPECS SPEC-M16, ARCHITECTURE §7 rule 12 and §13, TASKS Round 14.
+- Why: owner, 2026-12-28 (Sprint 4A only).
+- Evidence:
+  - Database: disposable `postgres:16-alpine` `s4a-20261228040230-cd6f0c`.
+    - PostgreSQL 16.15 on tmpfs, no mounts, loopback port 32770 picked by Docker; explicit `DATABASE_URL`.
+    - Guard checks the URL, label, port and marker row before every run; positive run, and a wrong URL or a wrong RUN exits 90.
+    - Removed afterwards. Docker containers, volumes and networks identical to the baseline; `bunkar-mvp-db`, `erp-manual-s2-db` and `startup_default` untouched.
+  - Before (unchanged code):
+    - `delivery.test` 13 of 14 failed (the catalogue test passed, as it should);
+    - `order-limits.test` 7 of 8 failed (functions missing; refused deliveries already left totals alone);
+    - e2e 35 4 of 4 failed. PostgreSQL held 12+8+8 = 28 delivered on an order of 20 (owner, owner, operator), and an order edited to 12 with 15 delivered;
+    - probe #48: 5 kg in, a refused 6 kg out, its undo and a second 6 kg out; PostgreSQL stored the undo and the second out (−1 kg);
+    - probe #49: a second undo of a delivery plus two deliveries of 4, all accepted; 8 of 4 delivered.
+  - After:
+    - `delivery.test` 14/14; whole server suite 111/111 (one run, because the push loop changed; AC4 failed until #50);
+    - Vitest: the 6 domain and month files 59/59, `src/sync` and `src/db` 77/77;
+    - typecheck 0; lint 0 errors and 54 warnings, the same as main 78c783a;
+    - e2e 35 4/4 (phone and desktop); e2e 05, 12, 13, 34 14/14.
+    - PostgreSQL: 12+8 = 20 of 20 delivered, the operator's refused 8 not stored but kept refused on its phone with `exceeds_order`; the month report shows 20.
+    - The #44 unit: order 15 with 15 delivered; versions 10, 20, 15, none undone; 0 reversals stored.
+    - Probes: the #48 undo refused (`unknown_target`) and only the 5 kg in stored; #49 4 of 4.
+- New strings to proofread (#9): `order.belowDelivered`, `log.undo.below_delivered`, `log.undo.order_has_deliveries`, `reject.below_delivered`, `reject.order_has_deliveries`, `reject.unknown_order`, `reject.unknown_target` in `app/src/i18n/orders.hi.ts` and `orders.hin.ts`.
+- Next: independent verification. No commit, push or deploy.
+
+## 2026-12-28 18:40 IST: Sprint 4A review changes (#49 after a lock, #50 fixture, 2012 investigation, #51)
+- What (same branch, not committed):
+  - #49: `server/rules.mjs`: for an undo whose target is already undone (stored, or earlier in the same push), the locked-month check is skipped; nothing else changes. Login, "add entries", operator undo rights, module, reason, target and unit checks still run, and `routes.mjs` applies no effect for it (as before). Tests: 4 new in `server/test/delivery.test.mjs` (separate pushes with retry and pull cursor, one push, a reversed month lock, access controls). Comment on #49.
+  - #50: `server/test/integrity.test.mjs` `ord-1` orders 2, not 3: the refused delivery of 3 now exceeds both the stock and the order, and the stock rule answers first.
+  - The 2012 report: a test interaction defect (B). Playwright 1.64.1 `fill` selects and focuses, then types with `keyboard.insertText` in a separate step; the edit form shows its fields empty on the first render and fills them from the stored record 9–35 ms later (150–215 ms with the CPU slowed 6×). When the record arrives between the two steps the caret is at the end and 12 is appended. A key press before the record arrives is kept (touched field). `app/e2e/35-delivery.spec.ts` now waits for the stored quantity before filling and checks the typed value and the stored versions; no production change. Older specs with the same interaction: #51 (raised after a duplicate search; e2e 13 left out because its seeded note is empty).
+  - Docs: decisions L-001, SPECS SPEC-M16, ARCHITECTURE §7 rule 6, TASKS 111a–111d.
+  - The earlier evidence directory `/tmp/s4a` was cleared between sessions; this round's outputs are in `/tmp/s4a2`.
+- Why: independent verification, REQUEST CHANGES (owner, 2026-12-28).
+- Evidence (disposable `postgres:16-alpine` `s4a2-20261228172845-5dab02`, PostgreSQL 16.15, tmpfs, no mounts, loopback port 32769, explicit `DATABASE_URL`, guard checks URL, label, port and marker row, positive and a wrong URL, RUN or port exits 90; removed afterwards):
+  - #49 before (current branch, unchanged `rules.mjs`): `delivery.test` 3 of 18 failed: `period_locked` ×5 in separate pushes, ×4 in one push, and an operator's undo reported `period_locked` instead of `forbidden_reversal`. Probe: 4 of 4 second undos refused (separate pushes) and 4 of 9 records refused (one push); PostgreSQL held 1 undo per record.
+  - #49 after: `delivery.test` 18/18; integrity, rules, history, permissions, catalogue, replay 41/41. Probe: all accepted, PostgreSQL holds 2 undos per record, May and June still locked; in the tests stock and delivered quantities are unchanged, each second undo is stored once, pulled after the lock's cursor in order, and an identical retry stores nothing.
+  - #50: integrity 4/4. Probe: delivery of 3 against stock 2 and order 2 → `insufficient_stock`; stock 10 and order 2 → `exceeds_order`; stock 2 and order 3 (the old fixture) → `insufficient_stock`.
+  - Investigation (phone project, temporary spec kept at `/tmp/s4a2/90-investigate-2012.spec.ts`, not in the tree): fill's first step with the field empty, the record, then fill's second step → "2012"; saved, the order page showed 15/2012 and 1997 pending and PostgreSQL held versions [20, 2012]. Key press before the record → "12" kept. Fill straight after opening: 1 of 10 → 2012 (CPU 1×), 4 of 10 (CPU 6×); after waiting for 20: 10 of 10 → 12 at both speeds. The corrected interaction is refused on the form and stores nothing.
+  - e2e 35 after: 12/12 (3 repeats, phone and desktop).
+- Next: targeted independent re-verification. No commit, push or deploy.

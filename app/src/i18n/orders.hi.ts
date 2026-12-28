@@ -9,5 +9,13 @@ const d = {
   'order.shareText': '*{unit}*\nऑर्डर {orderNo} — {design} {size}\nकुल {qty} · डिलीवर {delivered} · बाकी {pending}\nस्थिति: {status}\nडिलीवरी: {due}',
   'order.tooMany': 'बाकी से ज़्यादा नहीं दे सकते ({pending})', 'order.noBuyer': 'पहले खरीदार जोड़ें', 'order.newBuyer': 'नया खरीदार',
   'buyer.title': 'खरीदार', 'buyer.name': 'नाम / फर्म', 'buyer.phone': 'फ़ोन', 'buyer.city': 'शहर', 'buyer.empty': 'अभी कोई खरीदार नहीं', 'buyer.orders': '{n} ऑर्डर',
+  // Sprint 4A (L-001, #35, #44, #48): proofread (#9)
+  'order.belowDelivered': '{n} डिलीवर हो चुके हैं, ऑर्डर इससे कम नहीं हो सकता',
+  'log.undo.below_delivered': '{n} डिलीवर हो चुके हैं। इसे वापस लेने पर ऑर्डर इससे कम रह जाएगा। पहले डिलीवरी वापस लें।',
+  'log.undo.order_has_deliveries': 'इस ऑर्डर पर {n} डिलीवर हो चुके हैं। पहले डिलीवरी वापस लें, फिर ऑर्डर।',
+  'reject.below_delivered': 'ऑर्डर जितने डिलीवर हो चुके उससे कम हो जाता, एंट्री सेव नहीं हुई',
+  'reject.order_has_deliveries': 'इस ऑर्डर पर डिलीवरी दर्ज है, पहले डिलीवरी वापस लें; एंट्री सेव नहीं हुई',
+  'reject.unknown_order': 'यह ऑर्डर मौजूद नहीं है, एंट्री सेव नहीं हुई',
+  'reject.unknown_target': 'जिस एंट्री को वापस लेना था वह सेव नहीं हुई थी, इसलिए यह भी सेव नहीं हुई',
 } as const;
 export default d;

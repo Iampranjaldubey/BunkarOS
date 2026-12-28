@@ -11,8 +11,9 @@ import { EmptyState } from '../../components/ui/Feedback';
 import { useIsDesktop } from '../../components/ui/useIsDesktop';
 import { useDeviceQueue, useRecords, useRefusedCopies } from '../../db/hooks';
 import { reverse } from '../../db/repo';
-import type { Rec, RecordType, ReversalP } from '../../db/types';
+import type { OrderP, Rec, RecordType, ReversalP } from '../../db/types';
 import { nameMaps } from '../../domain/masters';
+import { activeDelivered, orderUndoProblem } from '../../domain/orders';
 import { useCan } from '../../app/useCan';
 import { isRecordLocked, lockedMonths } from '../../domain/locks';
 import { formatDay, formatTime } from '../../domain/dates';
@@ -74,8 +75,10 @@ export default function LogPage() {
     return allowed('record.reverse.past') && r.day < today; // "edit past entries" (SPEC-M13)
   };
 
+  // #44: an order undo may not leave its deliveries above the order, or without one.
+  const undoProblem = target ? orderUndoProblem(recs, target) : '';
   const doReverse = async () => {
-    if (!target || !reason.trim()) return;
+    if (!target || !reason.trim() || undoProblem) return;
     await reverse(target.id, reason.trim());
     setTarget(null); setReason('');
   };
@@ -202,8 +205,9 @@ export default function LogPage() {
         </ol>
       )}
       <Sheet open={Boolean(target)} onClose={() => setTarget(null)} title={t('log.reverse')}
-        footer={<Button block variant="danger" disabled={!reason.trim()} onClick={() => void doReverse()}>{t('action.reverse')}</Button>}>
+        footer={<Button block variant="danger" disabled={!reason.trim() || Boolean(undoProblem)} onClick={() => void doReverse()}>{t('action.reverse')}</Button>}>
         {target && <p className="mb-3 text-ink">{describeRecord(target, names, t, lang, byId).text}</p>}
+        {undoProblem && target && <p role="alert" className="mb-3 rounded-xl border border-given/30 bg-given-soft p-3 text-sm text-given" data-testid="undo-problem">{t(`log.undo.${undoProblem}`, { n: activeDelivered(recs, (target.payload as OrderP).entityId) })}</p>}
         <label className="mb-1.5 block text-base font-medium text-ink" htmlFor="rev-reason">{t('log.reverseWhy')}</label>
         <Textarea id="rev-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />
       </Sheet>

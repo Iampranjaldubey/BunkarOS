@@ -167,3 +167,20 @@ Status: TODO · DOING · BLOCKED · DONE. Spec ids in `SPECS.md`. Evidence requi
 | 104 | — | Merge #25, #29, #40 in order, each with green PR CI and a healthy deploy at 1erp.solutions | DONE | merges 5dfe3ce, e80e0e8 (main CI green after one rerun each, #41, #42), f30e4e6 (main `app` red twice on #42); issues #24, #26–#28, #30–#33, #38 closed |
 | 105 | — | #41: e2e 20-desktop 44 px test fails intermittently on /attendance | TODO | later, its own fix |
 | 106 | — | #42: `rebuild.test.ts` R2-03 scan test at the 5 s default timeout on CI; its own 15 s limit | DONE | branch `fix/42-rebuild-test-timeout`; 10/10 at 3.3 s, 5/5 at 6.9–7.2 s (one core shared 2 ways), 5/5 at 10.6–10.8 s (3 ways) |
+
+## Round 14 — Sprint 4A: delivery integrity (#35, #44, #47; owner 2026-12-28; branch `fix/35-44-47-delivery-integrity` from 78c783a, not committed)
+| # | Spec | Deliverable | Status | Evidence |
+|---|---|---|---|---|
+| 107 | L-001 | Sprint 4 plan decisions D1–D6 recorded; issues #44 (order below delivered), #45 (locked-month stock, investigation), #46 (server advance recovery), #47 (order undo within one push); found during the fix: #48 (undo of an entry refused in the same push), #49 (second undo of an undone entry), #50 (integrity.test fixture) | DONE | GitHub issues; docs/decisions.md L-001 |
+| 108 | L-001 | #35: the server checks every delivery against the order's pending quantity (`exceeds_order`, `unknown_order`) | DONE | delivery.test 13 of 14 failed before, 14/14 after; e2e 35 two devices: 28 of 20 in PostgreSQL before, 20 of 20 after |
+| 109 | L-001 | #44: order versions and order undos below the delivered quantity refused (`below_delivered`, `order_has_deliveries`) on the form, the undo sheet and the server | DONE | order-limits.test 7 of 8 failed before, 8/8 after; e2e 35 order edited to 12 with 15 delivered before, refused after |
+| 110 | L-001 | #47, #48, #49: an order undo in a push brings back the previous version for the rest of the push; an undo of an entry refused in the same push is refused (`unknown_target`); a second undo changes nothing | DONE | delivery.test; probes: −1 kg and 8 of 4 before, refused after |
+| 110a | — | #50: integrity.test AC4 creates the orders it delivers to (assertions unchanged) | DONE | server 111/111 |
+| 111 | — | Verify: focused Vitest, server, typecheck, lint, e2e 35 on phone and desktop | DONE | Vitest 59/59 (6 files) and 77/77 (sync, db) · server 111/111 · typecheck 0 · lint 0 errors / 54 warnings (as main) · e2e 35 4/4, e2e 05, 12, 13, 34 14/14 |
+| 111a | L-001 | Independent verification (REQUEST CHANGES): #49 a second undo of an undone entry in a since-locked month was refused `period_locked`; now accepted as a no-op, other checks kept | DONE | delivery.test 3 of 18 failed before, 18/18 after; integrity, rules, history, permissions, catalogue, replay 41/41; probe: 4/4 and 4/9 refused before, all accepted after, 2 undos stored, locks kept |
+| 111b | — | #50 fixture: `ord-1` orders 2, so the refused 3 exceeds stock and order (stock rule first) | DONE | integrity 4/4; probe: both → `insufficient_stock`, order only → `exceeds_order` |
+| 111c | — | Phone run saved 2012 for 12: Playwright two-step `fill` racing the form's seed (test interaction, B); e2e 35 waits for the stored value; older specs raised as #51 | DONE | investigation: hand-made interleaving 2012 stored in PostgreSQL; fill at once 1/10 (CPU 1×), 4/10 (6×) 2012; after waiting 20/20 correct; key press before the seed kept; e2e 35 12/12 (3 repeats) |
+| 111d | — | #51: older e2e specs (28, 34) wait for the stored value before filling | TODO | its own fix |
+| 112 | — | Hindi and Hinglish proofreading of the new `orders.*.ts` strings (#9) | TODO | |
+| 113 | — | Independent verification, then commit, push, PR `Fixes #35, #44, #47` | TODO | owner's yes |
+| 114 | L-001 | Sprint 4B: #34 stock by date; Sprint 4C: #36 and #46 advance recovery; #45 investigation | LATER | |
